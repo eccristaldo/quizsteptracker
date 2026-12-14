@@ -4,94 +4,211 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lander Tracker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Cpath d='M8 9h16l-6 8v6l-4 2v-8z' fill='white'/%3E%3C/svg%3E">
 <style>
-  :root{--bg:#f4f6f9;--card:#fff;--ink:#14202e;--muted:#6b7785;--line:#e3e8ee;--brand:#1f6feb;--green:#18a058;--red:#d64545;--amber:#c98a00}
+  :root{
+    --bg:#f5f6fa;--card:#fff;--ink:#0f172a;--ink2:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e7e9f0;--line2:#f1f3f8;
+    --brand:#6366f1;--brand2:#8b5cf6;--brand-soft:#eef0ff;--brand-ink:#4338ca;
+    --green:#10b981;--green-soft:#e7f8f1;--red:#ef4444;--red-soft:#fdecec;--amber:#f59e0b;--amber-soft:#fef5e4;
+    --r:14px;--shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.05);--shadow-lg:0 20px 50px rgba(15,23,42,.18);
+  }
   *{box-sizing:border-box}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
-  button,input,select{font:inherit}
+  html,body{height:100%}
+  body{margin:0;font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+  button,input,select{font:inherit;color:inherit}
   .hidden{display:none!important}
-  header{background:#0f1b2a;color:#fff;padding:14px 22px;display:flex;align-items:center;justify-content:space-between}
-  header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.01em}
-  .btn{border:none;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:600;background:var(--brand);color:#fff}
-  .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
-  header .btn.ghost{color:#c9d3df;border-color:#2c3c50}
-  .btn.danger{background:transparent;color:var(--red);border:1px solid #f0caca}
-  .layout{display:grid;grid-template-columns:280px 1fr;min-height:calc(100vh - 54px)}
-  aside{background:var(--card);border-right:1px solid var(--line);padding:16px}
-  main{padding:22px;min-width:0}
-  .lander-item{padding:11px 12px;border-radius:9px;cursor:pointer;margin-bottom:6px;border:1px solid transparent}
-  .lander-item:hover{background:#f3f6fa}
-  .lander-item.active{background:#eaf2ff;border-color:#c8dcff}
-  .lander-item b{display:block;font-size:14px;margin-bottom:3px}
-  .lander-item small{color:var(--muted)}
-  .new-form{display:flex;gap:6px;margin-bottom:14px}
-  .new-form input{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
-  .title-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-  .title-row h2{margin:0;font-size:21px}
-  .slug{color:var(--muted);font-size:12.5px;margin-top:3px}
+  svg{flex-shrink:0}
+
+  /* Botones */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600;font-size:13.5px;background:var(--brand);color:#fff;transition:background .15s,box-shadow .15s,transform .05s;white-space:nowrap}
+  .btn:hover{background:var(--brand-ink)}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .btn.ghost{background:#fff;color:var(--ink2);border-color:var(--line)}
+  .btn.ghost:hover{background:var(--line2)}
+  .btn.icon{padding:9px;width:38px;height:38px}
+  .btn.warn{background:#fff;color:#b45309;border-color:#f6d9a8}
+  .btn.warn:hover{background:var(--amber-soft)}
+  .btn.danger{background:#fff;color:#dc2626;border-color:#f5c2c2}
+  .btn.danger:hover{background:var(--red-soft)}
+  .btn.danger-solid{background:var(--red);color:#fff}
+  .btn.danger-solid:hover{background:#dc2626}
+  .btn.warn-solid{background:var(--amber);color:#fff}
+  .btn.warn-solid:hover{background:#d97706}
+  .input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none;transition:border-color .15s,box-shadow .15s}
+  .input:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(99,102,241,.14)}
+  select.input{width:auto;max-width:220px;padding:8px 32px 8px 11px;appearance:none;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center;font-weight:500;font-size:13.5px}
+
+  /* Login */
+  #login{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(1200px 600px at 10% -10%,#e0e3ff 0,transparent 60%),radial-gradient(900px 500px at 110% 110%,#efe4ff 0,transparent 60%),var(--bg)}
+  .login-card{width:100%;max-width:370px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:34px 30px;box-shadow:var(--shadow-lg);text-align:center}
+  .login-card h2{margin:16px 0 4px;font-size:22px;letter-spacing:-.02em}
+  .login-card p{margin:0 0 22px;color:var(--muted)}
+  .login-card .btn{width:100%;padding:11px;margin-top:10px}
+  .err{color:var(--red);font-size:13px;margin:10px 0 0}
+  .err:empty{display:none}
+
+  /* Layout */
+  .layout{display:grid;grid-template-columns:288px 1fr;min-height:100vh}
+  aside{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+  .brand{display:flex;align-items:center;gap:11px;padding:20px 20px 16px}
+  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;box-shadow:0 4px 12px rgba(99,102,241,.35)}
+  .logo.lg{width:52px;height:52px;border-radius:15px;margin:0 auto}
+  .brand b{font-size:15.5px;letter-spacing:-.01em;display:block}
+  .brand small{color:var(--muted);font-size:12px}
+  .new-form{display:flex;gap:6px;padding:4px 16px 14px;border-bottom:1px solid var(--line)}
+  .new-form .btn{padding:9px 12px}
+  .side-title{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:16px 20px 8px}
+  #list{flex:1;overflow-y:auto;padding:0 10px 10px}
+  .lander-item{display:flex;gap:11px;align-items:center;padding:10px;border-radius:11px;cursor:pointer;margin-bottom:2px;transition:background .12s}
+  .lander-item:hover{background:var(--line2)}
+  .lander-item.active{background:var(--brand-soft)}
+  .avatar{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;flex-shrink:0}
+  .lander-item .meta{min-width:0;flex:1}
+  .lander-item b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lander-item.active b{color:var(--brand-ink)}
+  .lander-item small{color:var(--muted);font-size:12px;display:flex;gap:8px}
+  .side-empty{color:var(--muted);font-size:13px;padding:6px 10px}
+  .side-foot{border-top:1px solid var(--line);padding:12px 16px}
+  .side-foot .btn{width:100%}
+  main{padding:28px 32px 40px;min-width:0;max-width:1240px;width:100%}
+
+  /* Encabezado de lander */
+  .title-row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  .title-row h2{margin:0;font-size:26px;letter-spacing:-.025em;font-weight:700}
+  .id-pill{display:inline-flex;align-items:center;gap:6px;margin-top:7px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .live{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
   .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
-  .seg button{border:none;background:none;padding:8px 11px;cursor:pointer;color:var(--muted);font-weight:600}
-  .seg button.on{background:var(--ink);color:#fff}
-  select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;max-width:220px}
-  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
-  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-  .kpi span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
-  .kpi b{display:block;font-size:26px;margin-top:4px}
-  .funnels{display:grid;gap:16px}
+  .seg{display:inline-flex;background:#eceef5;border-radius:11px;padding:3px}
+  .seg button{border:none;background:none;padding:6px 11px;cursor:pointer;color:var(--muted);font-weight:600;font-size:13px;border-radius:8px;transition:all .12s}
+  .seg button:hover{color:var(--ink)}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.1)}
+
+  /* Tarjetas */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;margin-bottom:18px;box-shadow:var(--shadow)}
+  .card h3{margin:0;font-size:15px;font-weight:650;letter-spacing:-.01em}
+  .card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+  .card-head .sub{color:var(--muted);font-size:12.5px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+  .kpi-top{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12.5px;font-weight:600}
+  .kpi-ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center}
+  .kpi b{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1}
+  .kpi .hint{color:var(--faint);font-size:12px;font-weight:500}
+
+  /* Embudo */
+  .funnels{display:grid;gap:18px}
   .funnels.two{grid-template-columns:1fr 1fr}
-  .funnel h3{margin:0 0 14px;font-size:15px}
-  .row{padding:11px 0;border-top:1px solid var(--line)}
-  .row:first-of-type{border-top:none}
-  .row-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
-  .row-name{font-weight:700}
-  .row-num{font-weight:700;font-size:16px}
-  .bar{height:10px;background:#eef2f6;border-radius:6px;overflow:hidden}
-  .bar i{display:block;height:100%;background:var(--brand);border-radius:6px}
-  .row.call .bar i{background:var(--green)}
-  .rates{display:flex;gap:14px;margin-top:6px;font-size:12.5px;color:var(--muted)}
-  .rates b{color:var(--ink)}
-  .rate-good{color:var(--green)!important}.rate-mid{color:var(--amber)!important}.rate-bad{color:var(--red)!important}
-  .answers{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
-  .chip{background:#f1f4f8;border-radius:999px;padding:3px 9px;font-size:12px;color:#384656}
+  .step{display:grid;grid-template-columns:30px 1fr;gap:14px;padding:14px 0;border-top:1px dashed var(--line)}
+  .card-head + .step{border-top:none;padding-top:2px}
+  .num{width:28px;height:28px;border-radius:50%;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;font-size:12px;font-weight:700;margin-top:1px}
+  .step.call .num{background:var(--green-soft);color:#047857}
+  .step-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+  .step-name{font-weight:600;color:var(--ink)}
+  .step-num{font-weight:700;font-size:17px;letter-spacing:-.02em}
+  .step-num small{color:var(--faint);font-weight:600;font-size:12px;margin-left:6px}
+  .bar{height:10px;background:var(--line2);border-radius:999px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));border-radius:999px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .step.call .bar i{background:linear-gradient(90deg,#10b981,#34d399)}
+  .rates{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+  .tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:7px;background:var(--line2);color:var(--ink2)}
+  .tag.good{background:var(--green-soft);color:#047857}.tag.mid{background:var(--amber-soft);color:#b45309}.tag.bad{background:var(--red-soft);color:#b91c1c}
+  .answers{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+  .chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--ink2)}
+  .chip b{color:var(--ink);font-weight:700}
+
+  /* Script */
   .snippet{display:flex;gap:8px;align-items:stretch}
-  .snippet code{flex:1;background:#0f1b2a;color:#d6e4f5;padding:11px 12px;border-radius:8px;font-size:12.5px;overflow-x:auto;white-space:nowrap}
-  .help{color:var(--muted);font-size:12.5px;line-height:1.55;margin:10px 0 0}
-  .help code{background:#f1f4f8;padding:1px 5px;border-radius:4px}
-  .empty{color:var(--muted);text-align:center;padding:50px 10px}
-  #login{max-width:340px;margin:90px auto;text-align:center}
-  #login input{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;margin:14px 0 10px}
-  #login .btn{width:100%}
-  .err{color:var(--red);font-size:13px;min-height:18px}
-  @media(max-width:860px){.layout{grid-template-columns:1fr}aside{border-right:none;border-bottom:1px solid var(--line)}.funnels.two{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr 1fr}}
+  .snippet code{flex:1;background:#0f172a;color:#c7d2fe;padding:13px 14px;border-radius:11px;font-size:12.5px;overflow-x:auto;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .tips{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .tip{background:var(--line2);border-radius:11px;padding:12px 13px;font-size:12.5px;color:var(--ink2);line-height:1.5}
+  .tip b{display:block;color:var(--ink);margin-bottom:3px;font-size:13px}
+  code.k{background:#fff;border:1px solid var(--line);padding:0 5px;border-radius:5px;font-size:11.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+  /* Zona de borrado */
+  .danger-card{border-color:#f3dede}
+  .danger-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+  .card-head + .danger-row{border-top:none;padding-top:0}
+  .danger-row:last-child{padding-bottom:0}
+  .danger-row > div > b{display:block;margin-bottom:2px}
+  .danger-row p{margin:0;color:var(--muted);font-size:13px;max-width:560px}
+
+  /* Estados vacíos */
+  .empty{color:var(--muted);text-align:center;padding:42px 10px}
+  .empty .ico{width:48px;height:48px;border-radius:14px;background:var(--line2);display:grid;place-items:center;margin:0 auto 12px;color:var(--faint)}
+  .empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+  .hero{max-width:560px;margin:7vh auto 0;text-align:center}
+  .hero h2{font-size:28px;letter-spacing:-.03em;margin:18px 0 8px}
+  .hero > p{color:var(--muted);font-size:15px;margin:0 0 26px}
+  .hero form{display:flex;gap:8px;max-width:440px;margin:0 auto 34px}
+  .hero form .input{padding:12px 14px;font-size:15px}
+  .hero form .btn{padding:12px 18px;font-size:14.5px}
+  .how{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:left}
+  .how div{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);font-size:13px;color:var(--muted)}
+  .how span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--brand-soft);color:var(--brand-ink);font-weight:700;font-size:12px;margin-bottom:8px}
+  .how b{display:block;color:var(--ink);margin-bottom:2px}
+  .skeleton{background:linear-gradient(90deg,#eceef4 25%,#f5f6fa 50%,#eceef4 75%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:var(--r)}
+  @keyframes sk{to{background-position:-200% 0}}
+
+  /* Modal y avisos */
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px;z-index:50;animation:fade .15s}
+  .modal{background:#fff;border-radius:18px;width:100%;max-width:440px;padding:26px;box-shadow:var(--shadow-lg);animation:pop .18s cubic-bezier(.2,.8,.2,1)}
+  .modal .m-ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin-bottom:14px}
+  .modal h3{margin:0 0 8px;font-size:18px;letter-spacing:-.02em}
+  .modal p{margin:0 0 10px;color:var(--ink2);line-height:1.55}
+  .modal ul{margin:0 0 12px;padding-left:18px;color:var(--ink2);line-height:1.7}
+  .modal label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  .modal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:#0f172a;color:#fff;padding:11px 16px;border-radius:12px;font-weight:500;box-shadow:var(--shadow-lg);opacity:0;pointer-events:none;transition:all .25s;z-index:60;display:flex;gap:9px;align-items:center}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #toast.bad{background:#b91c1c}
+  @keyframes fade{from{opacity:0}}
+  @keyframes pop{from{opacity:0;transform:scale(.96) translateY(6px)}}
+
+  @media(max-width:1100px){.kpis{grid-template-columns:1fr 1fr}.funnels.two{grid-template-columns:1fr}}
+  @media(max-width:860px){
+    .layout{grid-template-columns:1fr}
+    aside{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}
+    #list{max-height:240px}
+    main{padding:20px 16px 32px}
+    .tips,.how{grid-template-columns:1fr}
+    .danger-row{flex-direction:column;align-items:flex-start}
+  }
 </style>
 </head>
 <body>
 
-<div id="login" class="card hidden">
-  <h2 style="margin:0">Lander Tracker</h2>
-  <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">
-  <button class="btn" id="loginBtn">Entrar</button>
-  <p class="err" id="loginErr"></p>
+<div id="login" class="hidden">
+  <div class="login-card">
+    <div class="logo lg"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg></div>
+    <h2>Lander Tracker</h2>
+    <p>Embudos de tus landers, paso a paso.</p>
+    <input id="pass" class="input" type="password" placeholder="Contraseña" autocomplete="current-password">
+    <button class="btn" id="loginBtn">Entrar</button>
+    <p class="err" id="loginErr"></p>
+  </div>
 </div>
 
 <div id="app" class="hidden">
-  <header>
-    <h1>📊 Lander Tracker</h1>
-    <button class="btn ghost" id="logout">Salir</button>
-  </header>
   <div class="layout">
     <aside>
+      <div class="brand">
+        <div class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="#fff"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg></div>
+        <div><b>Lander Tracker</b><small>Embudos de quiz</small></div>
+      </div>
       <form class="new-form" id="newForm">
-        <input id="newName" placeholder="Nombre de la lander" maxlength="80">
-        <button class="btn" type="submit">+ Crear</button>
+        <input id="newName" class="input" placeholder="Nueva lander…" maxlength="80">
+        <button class="btn" type="submit" title="Crear lander"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Crear</button>
       </form>
+      <div class="side-title">Landers</div>
       <div id="list"></div>
+      <div class="side-foot"><button class="btn ghost" id="logout"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Salir</button></div>
     </aside>
-    <main id="main"><div class="empty">Crea tu primera lander a la izquierda para obtener su script.</div></main>
+    <main id="main"></main>
   </div>
 </div>
+
+<div id="toast"></div>
 
 <script>
 const API = '/api';
@@ -102,6 +219,55 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':
 const fmt = (n) => Number(n || 0).toLocaleString('es');
 const pct = (a, b) => b ? (a / b * 100) : 0;
 const pctTxt = (v) => (Math.round(v * 10) / 10).toLocaleString('es') + '%';
+
+const ICON = {
+  users: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  phone: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+  trend: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg>',
+  refresh: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  eraser: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L11 21"/><path d="M22 21H7M5 11l9 9"/></svg>',
+  trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>',
+  chart: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-3"/></svg>',
+  check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+};
+const COLORS = ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#06b6d4','#3b82f6','#f43f5e'];
+const colorFor = (s) => COLORS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const initials = (n) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+
+let toastT;
+function toast(msg, bad) {
+  const t = $('toast');
+  t.innerHTML = (bad ? '' : ICON.check) + esc(msg);
+  t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 2600);
+}
+
+// Ventana de confirmación. Si `typeToConfirm` viene, hay que escribir ese texto para habilitar el botón.
+function confirmModal({ title, body, ok, tone = 'danger', icon, typeToConfirm }) {
+  return new Promise((resolve) => {
+    const ov = document.createElement('div');
+    ov.className = 'overlay';
+    const soft = tone === 'warn' ? 'var(--amber-soft);color:#b45309' : 'var(--red-soft);color:#dc2626';
+    ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+      <div class="m-ico" style="background:${soft}">${icon || ''}</div>
+      <h3>${title}</h3>${body}
+      ${typeToConfirm ? `<label>Para confirmar, escribe <b>${esc(typeToConfirm)}</b></label><input class="input" id="mConfirm" autocomplete="off">` : ''}
+      <div class="actions"><button class="btn ghost" data-a="no">Cancelar</button><button class="btn ${tone}-solid" data-a="ok" ${typeToConfirm ? 'disabled' : ''}>${ok}</button></div>
+    </div>`;
+    document.body.appendChild(ov);
+    const okBtn = ov.querySelector('[data-a=ok]');
+    const inp = ov.querySelector('#mConfirm');
+    const close = (v) => { ov.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') close(false); if (e.key === 'Enter' && !okBtn.disabled) close(true); };
+    document.addEventListener('keydown', onKey);
+    ov.onclick = (e) => { if (e.target === ov) close(false); };
+    ov.querySelector('[data-a=no]').onclick = () => close(false);
+    okBtn.onclick = () => close(true);
+    if (inp) { inp.oninput = () => okBtn.disabled = inp.value.trim() !== typeToConfirm.trim(); inp.focus(); } else okBtn.focus();
+  });
+}
 
 async function api(path, opts = {}) {
   const r = await fetch(API + path, { ...opts, headers: { 'Content-Type': 'application/json', 'x-pass': PASS, ...(opts.headers || {}) } });
@@ -126,6 +292,7 @@ async function login() {
     const saved = localStorage.getItem('qt_current');
     if (landers.find((l) => l.slug === saved)) select(saved);
     else if (landers[0]) select(landers[0].slug);
+    else renderWelcome();
   } catch (e) { if (e.message !== '401') $('loginErr').textContent = e.message; }
 }
 $('loginBtn').onclick = login;
@@ -134,24 +301,46 @@ $('logout').onclick = () => { localStorage.removeItem('qt_pass'); PASS = ''; sho
 
 function renderList() {
   $('list').innerHTML = landers.length ? landers.map((l) => `
-    <div class="lander-item ${current === l.slug ? 'active' : ''}" data-slug="${esc(l.slug)}">
-      <b>${esc(l.name)}</b>
-      <small>7 días: ${fmt(l.visits)} visitas · ${fmt(l.calls)} ${l.calls === 1 ? 'clic' : 'clics'} llamar${l.visits ? ' · ' + pctTxt(pct(l.calls, l.visits)) : ''}</small>
-    </div>`).join('') : '<p class="help">Todavía no hay landers.</p>';
+    <div class="lander-item ${current === l.slug ? 'active' : ''}" data-slug="${esc(l.slug)}" title="${esc(l.name)}">
+      <div class="avatar" style="background:${colorFor(l.slug)}">${esc(initials(l.name))}</div>
+      <div class="meta"><b>${esc(l.name)}</b>
+        <small><span>${fmt(l.visits)} visitas</span><span>${fmt(l.calls)} llamar${l.visits ? ' · ' + pctTxt(pct(l.calls, l.visits)) : ''}</span></small>
+      </div>
+    </div>`).join('') : '<p class="side-empty">Todavía no hay landers.</p>';
   document.querySelectorAll('.lander-item').forEach((el) => el.onclick = () => select(el.dataset.slug));
 }
 
-$('newForm').onsubmit = async (e) => {
-  e.preventDefault();
-  const name = $('newName').value.trim();
+async function createLander(name) {
+  name = name.trim();
   if (!name) return;
   try {
     const l = await api('/landers', { method: 'POST', body: JSON.stringify({ name }) });
-    $('newName').value = '';
     landers = await api('/landers');
     select(l.slug);
-  } catch (err) { alert(err.message); }
+    toast('Lander creada. Copia su script abajo.');
+    return true;
+  } catch (err) { if (err.message !== '401') toast(err.message, true); }
+}
+$('newForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (await createLander($('newName').value)) $('newName').value = '';
 };
+
+function renderWelcome() {
+  current = null;
+  $('main').innerHTML = `<div class="hero">
+    <div class="logo lg"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg></div>
+    <h2>Crea tu primera lander</h2>
+    <p>Mide cuánta gente pasa por cada pregunta del quiz y cuántos hacen clic en llamar.</p>
+    <form id="heroForm"><input class="input" id="heroName" placeholder="Ej: Seguro auto – Quiz v2" maxlength="80"><button class="btn" type="submit">Crear lander</button></form>
+    <div class="how">
+      <div><span>1</span><b>Crea la lander</b>Ponle un nombre y obtienes su script.</div>
+      <div><span>2</span><b>Pega el script</b>En el &lt;head&gt; de la página del quiz.</div>
+      <div><span>3</span><b>Mira el embudo</b>Visitas → cada paso → clic en llamar.</div>
+    </div></div>`;
+  $('heroForm').onsubmit = (e) => { e.preventDefault(); createLander($('heroName').value); };
+  $('heroName').focus();
+}
 
 function rangeDates() {
   const now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -173,27 +362,67 @@ async function getStats(slug) {
 }
 
 function select(slug) {
-  if (slug !== current) { campaign = ''; compareTo = ''; }
+  if (slug !== current) {
+    campaign = ''; compareTo = '';
+    $('main').innerHTML = `<div class="skeleton" style="height:60px;margin-bottom:22px;max-width:420px"></div><div class="kpis">${'<div class="skeleton" style="height:104px"></div>'.repeat(4)}</div><div class="skeleton" style="height:320px"></div>`;
+  }
   current = slug; localStorage.setItem('qt_current', slug);
   renderList(); load();
 }
 
-function rateClass(v) { return v >= 60 ? 'rate-good' : v >= 30 ? 'rate-mid' : 'rate-bad'; }
+function rateClass(v) { return v >= 60 ? 'good' : v >= 30 ? 'mid' : 'bad'; }
 
-function funnelHTML(title, s) {
-  if (!s.visitors) return `<div class="card funnel"><h3>${esc(title)}</h3><div class="empty">Sin visitas en este periodo.</div></div>`;
-  const rows = [{ name: 'Visitas', visitors: s.visitors, answers: [] }, ...s.stages, { name: '📞 Clic en llamar', visitors: s.calls, answers: [], call: true }];
+function funnelHTML(title, s, sub) {
+  const head = `<div class="card-head"><h3>${esc(title)}</h3><span class="sub">${sub || ''}</span></div>`;
+  if (!s.visitors) return `<div class="card funnel">${head}<div class="empty"><div class="ico">${ICON.chart}</div><b>Sin visitas en este periodo</b>Cuando llegue tráfico con el script puesto, el embudo aparece aquí.</div></div>`;
+  const rows = [{ name: 'Visitas', visitors: s.visitors, answers: [] }, ...s.stages, { name: 'Clic en llamar', visitors: s.calls, answers: [], call: true }];
   const html = rows.map((r, i) => {
     const prev = i ? rows[i - 1].visitors : r.visitors;
     const fromPrev = pct(r.visitors, prev), fromTotal = pct(r.visitors, s.visitors);
-    return `<div class="row ${r.call ? 'call' : ''}">
-      <div class="row-head"><span class="row-name">${esc(r.name)}</span><span class="row-num">${fmt(r.visitors)}</span></div>
-      <div class="bar"><i style="width:${Math.min(100, fromTotal)}%"></i></div>
-      ${i ? `<div class="rates"><span>Del paso anterior: <b class="${rateClass(fromPrev)}">${pctTxt(fromPrev)}</b></span><span>Del total: <b>${pctTxt(fromTotal)}</b></span></div>` : ''}
-      ${r.answers && r.answers.length ? `<div class="answers">${r.answers.map((a) => `<span class="chip">${esc(a.label)}: ${fmt(a.visitors)}</span>`).join('')}</div>` : ''}
+    return `<div class="step ${r.call ? 'call' : ''}">
+      <div class="num">${r.call ? ICON.phone : i + 1}</div>
+      <div>
+        <div class="step-head"><span class="step-name">${esc(r.name)}</span><span class="step-num">${fmt(r.visitors)}${i ? `<small>${pctTxt(fromTotal)}</small>` : ''}</span></div>
+        <div class="bar"><i style="width:${Math.max(i ? 1.5 : 0, Math.min(100, fromTotal))}%"></i></div>
+        ${i ? `<div class="rates"><span class="tag ${rateClass(fromPrev)}">${pctTxt(fromPrev)} siguió desde el paso anterior</span>${fromPrev < 100 ? `<span class="tag">−${fmt(prev - r.visitors)} se fueron</span>` : ''}</div>` : ''}
+        ${r.answers && r.answers.length ? `<div class="answers">${r.answers.map((a) => `<span class="chip">${esc(a.label || '(sin texto)')} · <b>${fmt(a.visitors)}</b></span>`).join('')}</div>` : ''}
+      </div>
     </div>`;
   }).join('');
-  return `<div class="card funnel"><h3>${esc(title)}</h3>${html}</div>`;
+  return `<div class="card funnel">${head}${html}</div>`;
+}
+
+async function deleteData(l) {
+  const ok = await confirmModal({
+    tone: 'warn', icon: ICON.eraser, ok: 'Borrar datos',
+    title: `¿Borrar los datos de "${esc(l.name)}"?`,
+    body: `<p>Se borran todas las visitas, pasos y clics registrados hasta ahora. Es útil para empezar una prueba en limpio.</p>
+      <ul><li><b>La lander se queda</b>, con el mismo ID y el mismo script.</li><li>No tienes que tocar nada en la página: los datos nuevos siguen entrando.</li></ul>
+      <p style="color:var(--muted);font-size:13px">Esto no se puede deshacer.</p>`,
+  });
+  if (!ok) return;
+  try {
+    const r = await api('/landers?slug=' + encodeURIComponent(l.slug) + '&only=data', { method: 'DELETE' });
+    landers = await api('/landers'); renderList(); load();
+    toast(`Datos borrados (${fmt(r?.deleted)} eventos). La lander sigue activa.`);
+  } catch (e) { if (e.message !== '401') toast(e.message, true); }
+}
+
+async function deleteLander(l) {
+  const ok = await confirmModal({
+    tone: 'danger', icon: ICON.trash, ok: 'Eliminar lander', typeToConfirm: l.name,
+    title: `¿Eliminar la lander "${esc(l.name)}"?`,
+    body: `<p>Esto borra <b>la lander completa</b>, no solo los datos:</p>
+      <ul><li>Se borran todos sus datos.</li><li>Su script deja de contar. Si la vuelves a crear, tendrá <b>otro ID</b> y tendrás que pegar el script nuevo en la página.</li></ul>
+      <p style="color:var(--muted);font-size:13px">Si solo quieres empezar de cero, usa <b>Borrar datos</b>.</p>`,
+  });
+  if (!ok) return;
+  try {
+    await api('/landers?slug=' + encodeURIComponent(l.slug), { method: 'DELETE' });
+    landers = await api('/landers'); current = null; renderList();
+    toast('Lander eliminada.');
+    if (landers[0]) select(landers[0].slug); else renderWelcome();
+  } catch (e) { if (e.message !== '401') toast(e.message, true); }
 }
 
 async function load() {
@@ -202,52 +431,64 @@ async function load() {
   const main = $('main');
   try {
     const [s, s2] = await Promise.all([getStats(current), compareTo ? getStats(compareTo) : null]);
+    if (l.slug !== current) return;
     const other = landers.find((x) => x.slug === compareTo);
     const snippet = `<script src="${location.origin}/t.js" data-lander="${l.slug}"><\/script>`;
     const ranges = [['today','Hoy'],['yesterday','Ayer'],['7d','7 días'],['30d','30 días'],['all','Todo']];
+    const rangeName = Object.fromEntries(ranges)[range];
+    const conv = pct(s.calls, s.visitors);
     main.innerHTML = `
       <div class="title-row">
-        <div><h2>${esc(l.name)}</h2><div class="slug">ID: ${esc(l.slug)}</div></div>
+        <div><h2>${esc(l.name)}</h2><div class="id-pill"><span class="live"></span>ID: ${esc(l.slug)}</div></div>
         <div class="filters">
           <div class="seg">${ranges.map(([k, t]) => `<button data-r="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-          <select id="camp"><option value="">Todas las campañas</option>${s.campaigns.map((c) => `<option ${c === campaign ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-          <select id="cmp"><option value="">Comparar con…</option>${landers.filter((x) => x.slug !== current).map((x) => `<option value="${esc(x.slug)}" ${x.slug === compareTo ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
-          <button class="btn ghost" id="refresh">↻</button>
+          <select id="camp" class="input"><option value="">Todas las campañas</option>${s.campaigns.map((c) => `<option ${c === campaign ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+          <select id="cmp" class="input"><option value="">Comparar con…</option>${landers.filter((x) => x.slug !== current).map((x) => `<option value="${esc(x.slug)}" ${x.slug === compareTo ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+          <button class="btn ghost icon" id="refresh" title="Actualizar">${ICON.refresh}</button>
         </div>
       </div>
       <div class="kpis">
-        <div class="kpi"><span>Visitantes</span><b>${fmt(s.visitors)}</b></div>
-        <div class="kpi"><span>Clics en llamar</span><b>${fmt(s.calls)}</b></div>
-        <div class="kpi"><span>Conversión a llamada</span><b>${pctTxt(pct(s.calls, s.visitors))}</b></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-ico" style="background:var(--brand-soft);color:var(--brand-ink)">${ICON.users}</span>Visitantes</div><b>${fmt(s.visitors)}</b><span class="hint">únicos · ${rangeName}</span></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-ico" style="background:#e0f2fe;color:#0369a1">${ICON.eye}</span>Páginas vistas</div><b>${fmt(s.pageviews)}</b><span class="hint">${s.visitors ? (s.pageviews / s.visitors).toLocaleString('es', { maximumFractionDigits: 1 }) + ' por visitante' : '—'}</span></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-ico" style="background:var(--green-soft);color:#047857">${ICON.phone}</span>Clics en llamar</div><b>${fmt(s.calls)}</b><span class="hint">personas únicas</span></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-ico" style="background:var(--amber-soft);color:#b45309">${ICON.trend}</span>Conversión a llamada</div><b>${pctTxt(conv)}</b><span class="hint">de visitantes a clic</span></div>
       </div>
       <div class="funnels ${s2 ? 'two' : ''}">
-        ${funnelHTML(l.name, s)}
-        ${s2 ? funnelHTML(other.name, s2) : ''}
+        ${funnelHTML(s2 ? l.name : 'Embudo', s, `${rangeName}${campaign ? ' · ' + esc(campaign) : ''}`)}
+        ${s2 ? funnelHTML(other.name, s2, rangeName) : ''}
       </div>
       <div class="card">
-        <h3 style="margin:0 0 10px;font-size:15px">Script para esta lander</h3>
-        <div class="snippet"><code id="snip">${esc(snippet)}</code><button class="btn" id="copy">Copiar</button></div>
-        <p class="help">Pégalo en el <code>&lt;head&gt;</code> o antes de <code>&lt;/body&gt;</code>. Cuenta visitas, clics en botones y clics en teléfono solo.
-        Para pasos con nombre, agrega <code>data-qt-step="Pregunta 1"</code> a cada panel del quiz.
-        Para no contarte a ti mismo, abre la lander una vez con <code>?qt_ignore=1</code>.</p>
-        <p class="help" style="margin-top:14px"><button class="btn danger" id="del">Borrar lander y sus datos</button></p>
+        <div class="card-head"><h3>Script para esta lander</h3><span class="sub">Pégalo una sola vez</span></div>
+        <div class="snippet"><code id="snip">${esc(snippet)}</code><button class="btn" id="copy">${ICON.copy}Copiar</button></div>
+        <div class="tips">
+          <div class="tip"><b>Dónde va</b>En el <code class="k">&lt;head&gt;</code> o antes de <code class="k">&lt;/body&gt;</code>. Cuenta visitas, clics y clics en teléfono solo.</div>
+          <div class="tip"><b>Pasos del quiz</b>Agrega <code class="k">data-qt-step="Pregunta 1"</code> a cada panel, con un nombre distinto.</div>
+          <div class="tip"><b>No contarte a ti</b>Abre la lander una vez con <code class="k">?qt_ignore=1</code> en ese navegador.</div>
+        </div>
+      </div>
+      <div class="card danger-card">
+        <div class="card-head"><h3>Borrar</h3></div>
+        <div class="danger-row">
+          <div><b>Borrar datos</b><p>Deja el embudo en cero para empezar una prueba en limpio. La lander, su ID y su script <b>siguen igual</b>.</p></div>
+          <button class="btn warn" id="clear">${ICON.eraser}Borrar datos</button>
+        </div>
+        <div class="danger-row">
+          <div><b>Eliminar lander</b><p>Borra la lander completa y todos sus datos. Su script deja de funcionar y, si la creas de nuevo, tendrá otro ID.</p></div>
+          <button class="btn danger" id="del">${ICON.trash}Eliminar lander</button>
+        </div>
       </div>`;
     main.querySelectorAll('.seg button').forEach((b) => b.onclick = () => { range = b.dataset.r; load(); });
     $('camp').onchange = (e) => { campaign = e.target.value; load(); };
     $('cmp').onchange = (e) => { compareTo = e.target.value; load(); };
-    $('refresh').onclick = async () => { landers = await api('/landers'); renderList(); load(); };
-    $('copy').onclick = () => { navigator.clipboard.writeText(snippet); $('copy').textContent = '¡Copiado!'; setTimeout(() => $('copy').textContent = 'Copiar', 1500); };
-    $('del').onclick = async () => {
-      if (!confirm(`¿Borrar "${l.name}" y todos sus datos? No se puede deshacer.`)) return;
-      await api('/landers?slug=' + encodeURIComponent(l.slug), { method: 'DELETE' });
-      landers = await api('/landers'); current = null; renderList();
-      if (landers[0]) select(landers[0].slug); else main.innerHTML = '<div class="empty">No hay landers.</div>';
-    };
-  } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+    $('refresh').onclick = async () => { landers = await api('/landers'); renderList(); await load(); toast('Actualizado'); };
+    $('copy').onclick = () => { navigator.clipboard.writeText(snippet); $('copy').innerHTML = ICON.check + '¡Copiado!'; setTimeout(() => { if ($('copy')) $('copy').innerHTML = ICON.copy + 'Copiar'; }, 1500); };
+    $('clear').onclick = () => deleteData(l);
+    $('del').onclick = () => deleteLander(l);
+  } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
 }
 
-// Se actualiza solo cada 60 segundos
-setInterval(() => { if (current && !document.hidden && PASS) load(); }, 60000);
+// Se actualiza solo cada 60 segundos (no mientras hay una ventana de confirmación abierta)
+setInterval(() => { if (current && !document.hidden && PASS && !document.querySelector('.overlay')) load(); }, 60000);
 
 if (PASS) { $('pass').value = PASS; login(); } else showLogin();
 </script>
