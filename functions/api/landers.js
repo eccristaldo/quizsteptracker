@@ -1,4 +1,4 @@
-// Lista, crea y borra landers
+// Lista, crea y borra landers (DELETE ?only=data borra solo los eventos)
 import { all, batch } from '../../lib/db.js';
 import { json, readBody, checkAuth } from '../../lib/http.js';
 
@@ -33,8 +33,14 @@ export async function onRequest({ request, env }) {
       return json({ slug, name }, 201);
     }
     if (request.method === 'DELETE') {
-      const slug = new URL(request.url).searchParams.get('slug');
+      const sp = new URL(request.url).searchParams;
+      const slug = sp.get('slug');
       if (!slug) return json({ error: 'Falta slug' }, 400);
+      // only=data → borra solo los datos trackeados; la lander y su script siguen funcionando
+      if (sp.get('only') === 'data') {
+        const [r] = await batch(env, [[`DELETE FROM events WHERE lander = ?1`, [slug]]]);
+        return json({ deleted: r?.meta?.changes ?? 0 });
+      }
       await batch(env, [
         [`DELETE FROM events WHERE lander = ?1`, [slug]],
         [`DELETE FROM landers WHERE slug = ?1`, [slug]],
