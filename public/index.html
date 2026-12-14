@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lander Tracker</title>
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--ink:#14202e;--muted:#6b7785;--line:#e3e8ee;--brand:#1f6feb;--green:#18a058;--red:#d64545;--amber:#c98a00}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  button,input,select{font:inherit}
+  .hidden{display:none!important}
+  header{background:#0f1b2a;color:#fff;padding:14px 22px;display:flex;align-items:center;justify-content:space-between}
+  header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.01em}
+  .btn{border:none;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:600;background:var(--brand);color:#fff}
+  .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+  header .btn.ghost{color:#c9d3df;border-color:#2c3c50}
+  .btn.danger{background:transparent;color:var(--red);border:1px solid #f0caca}
+  .layout{display:grid;grid-template-columns:280px 1fr;min-height:calc(100vh - 54px)}
+  aside{background:var(--card);border-right:1px solid var(--line);padding:16px}
+  main{padding:22px;min-width:0}
+  .lander-item{padding:11px 12px;border-radius:9px;cursor:pointer;margin-bottom:6px;border:1px solid transparent}
+  .lander-item:hover{background:#f3f6fa}
+  .lander-item.active{background:#eaf2ff;border-color:#c8dcff}
+  .lander-item b{display:block;font-size:14px;margin-bottom:3px}
+  .lander-item small{color:var(--muted)}
+  .new-form{display:flex;gap:6px;margin-bottom:14px}
+  .new-form input{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+  .title-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .title-row h2{margin:0;font-size:21px}
+  .slug{color:var(--muted);font-size:12.5px;margin-top:3px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+  .seg button{border:none;background:none;padding:8px 11px;cursor:pointer;color:var(--muted);font-weight:600}
+  .seg button.on{background:var(--ink);color:#fff}
+  select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;max-width:220px}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+  .kpi b{display:block;font-size:26px;margin-top:4px}
+  .funnels{display:grid;gap:16px}
+  .funnels.two{grid-template-columns:1fr 1fr}
+  .funnel h3{margin:0 0 14px;font-size:15px}
+  .row{padding:11px 0;border-top:1px solid var(--line)}
+  .row:first-of-type{border-top:none}
+  .row-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+  .row-name{font-weight:700}
+  .row-num{font-weight:700;font-size:16px}
+  .bar{height:10px;background:#eef2f6;border-radius:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--brand);border-radius:6px}
+  .row.call .bar i{background:var(--green)}
+  .rates{display:flex;gap:14px;margin-top:6px;font-size:12.5px;color:var(--muted)}
+  .rates b{color:var(--ink)}
+  .rate-good{color:var(--green)!important}.rate-mid{color:var(--amber)!important}.rate-bad{color:var(--red)!important}
+  .answers{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .chip{background:#f1f4f8;border-radius:999px;padding:3px 9px;font-size:12px;color:#384656}
+  .snippet{display:flex;gap:8px;align-items:stretch}
+  .snippet code{flex:1;background:#0f1b2a;color:#d6e4f5;padding:11px 12px;border-radius:8px;font-size:12.5px;overflow-x:auto;white-space:nowrap}
+  .help{color:var(--muted);font-size:12.5px;line-height:1.55;margin:10px 0 0}
+  .help code{background:#f1f4f8;padding:1px 5px;border-radius:4px}
+  .empty{color:var(--muted);text-align:center;padding:50px 10px}
+  #login{max-width:340px;margin:90px auto;text-align:center}
+  #login input{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;margin:14px 0 10px}
+  #login .btn{width:100%}
+  .err{color:var(--red);font-size:13px;min-height:18px}
+  @media(max-width:860px){.layout{grid-template-columns:1fr}aside{border-right:none;border-bottom:1px solid var(--line)}.funnels.two{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr 1fr}}
+</style>
+</head>
+<body>
+
+<div id="login" class="card hidden">
+  <h2 style="margin:0">Lander Tracker</h2>
+  <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">
+  <button class="btn" id="loginBtn">Entrar</button>
+  <p class="err" id="loginErr"></p>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>📊 Lander Tracker</h1>
+    <button class="btn ghost" id="logout">Salir</button>
+  </header>
+  <div class="layout">
+    <aside>
+      <form class="new-form" id="newForm">
+        <input id="newName" placeholder="Nombre de la lander" maxlength="80">
+        <button class="btn" type="submit">+ Crear</button>
+      </form>
+      <div id="list"></div>
+    </aside>
+    <main id="main"><div class="empty">Crea tu primera lander a la izquierda para obtener su script.</div></main>
+  </div>
+</div>
+
+<script>
+const API = '/api';
+let PASS = localStorage.getItem('qt_pass') || '';
+let landers = [], current = null, range = '7d', campaign = '', compareTo = '';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n) => Number(n || 0).toLocaleString('es');
+const pct = (a, b) => b ? (a / b * 100) : 0;
+const pctTxt = (v) => (Math.round(v * 10) / 10).toLocaleString('es') + '%';
+
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, { ...opts, headers: { 'Content-Type': 'application/json', 'x-pass': PASS, ...(opts.headers || {}) } });
+  if (r.status === 401) { showLogin('Contraseña incorrecta'); throw new Error('401'); }
+  if (r.status === 204) return null;
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('Error ' + r.status));
+  return data;
+}
+
+function showLogin(msg) {
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+  $('loginErr').textContent = msg || ''; $('pass').focus();
+}
+async function login() {
+  PASS = $('pass').value;
+  try {
+    landers = await api('/landers');
+    localStorage.setItem('qt_pass', PASS);
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+    renderList();
+    const saved = localStorage.getItem('qt_current');
+    if (landers.find((l) => l.slug === saved)) select(saved);
+    else if (landers[0]) select(landers[0].slug);
+  } catch (e) { if (e.message !== '401') $('loginErr').textContent = e.message; }
+}
+$('loginBtn').onclick = login;
+$('pass').onkeydown = (e) => { if (e.key === 'Enter') login(); };
+$('logout').onclick = () => { localStorage.removeItem('qt_pass'); PASS = ''; showLogin(); };
+
+function renderList() {
+  $('list').innerHTML = landers.length ? landers.map((l) => `
+    <div class="lander-item ${current === l.slug ? 'active' : ''}" data-slug="${esc(l.slug)}">
+      <b>${esc(l.name)}</b>
+      <small>7 días: ${fmt(l.visits)} visitas · ${fmt(l.calls)} ${l.calls === 1 ? 'clic' : 'clics'} llamar${l.visits ? ' · ' + pctTxt(pct(l.calls, l.visits)) : ''}</small>
+    </div>`).join('') : '<p class="help">Todavía no hay landers.</p>';
+  document.querySelectorAll('.lander-item').forEach((el) => el.onclick = () => select(el.dataset.slug));
+}
+
+$('newForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $('newName').value.trim();
+  if (!name) return;
+  try {
+    const l = await api('/landers', { method: 'POST', body: JSON.stringify({ name }) });
+    $('newName').value = '';
+    landers = await api('/landers');
+    select(l.slug);
+  } catch (err) { alert(err.message); }
+};
+
+function rangeDates() {
+  const now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = 86400000;
+  if (range === 'today') return [d0, new Date(+d0 + day)];
+  if (range === 'yesterday') return [new Date(+d0 - day), d0];
+  if (range === '7d') return [new Date(+d0 - 6 * day), new Date(+d0 + day)];
+  if (range === '30d') return [new Date(+d0 - 29 * day), new Date(+d0 + day)];
+  return [null, null];
+}
+
+async function getStats(slug) {
+  const [from, to] = rangeDates();
+  const p = new URLSearchParams({ lander: slug });
+  if (from) p.set('from', from.toISOString());
+  if (to) p.set('to', to.toISOString());
+  if (campaign) p.set('campaign', campaign);
+  return api('/stats?' + p);
+}
+
+function select(slug) {
+  if (slug !== current) { campaign = ''; compareTo = ''; }
+  current = slug; localStorage.setItem('qt_current', slug);
+  renderList(); load();
+}
+
+function rateClass(v) { return v >= 60 ? 'rate-good' : v >= 30 ? 'rate-mid' : 'rate-bad'; }
+
+function funnelHTML(title, s) {
+  if (!s.visitors) return `<div class="card funnel"><h3>${esc(title)}</h3><div class="empty">Sin visitas en este periodo.</div></div>`;
+  const rows = [{ name: 'Visitas', visitors: s.visitors, answers: [] }, ...s.stages, { name: '📞 Clic en llamar', visitors: s.calls, answers: [], call: true }];
+  const html = rows.map((r, i) => {
+    const prev = i ? rows[i - 1].visitors : r.visitors;
+    const fromPrev = pct(r.visitors, prev), fromTotal = pct(r.visitors, s.visitors);
+    return `<div class="row ${r.call ? 'call' : ''}">
+      <div class="row-head"><span class="row-name">${esc(r.name)}</span><span class="row-num">${fmt(r.visitors)}</span></div>
+      <div class="bar"><i style="width:${Math.min(100, fromTotal)}%"></i></div>
+      ${i ? `<div class="rates"><span>Del paso anterior: <b class="${rateClass(fromPrev)}">${pctTxt(fromPrev)}</b></span><span>Del total: <b>${pctTxt(fromTotal)}</b></span></div>` : ''}
+      ${r.answers && r.answers.length ? `<div class="answers">${r.answers.map((a) => `<span class="chip">${esc(a.label)}: ${fmt(a.visitors)}</span>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="card funnel"><h3>${esc(title)}</h3>${html}</div>`;
+}
+
+async function load() {
+  const l = landers.find((x) => x.slug === current);
+  if (!l) return;
+  const main = $('main');
+  try {
+    const [s, s2] = await Promise.all([getStats(current), compareTo ? getStats(compareTo) : null]);
+    const other = landers.find((x) => x.slug === compareTo);
+    const snippet = `<script src="${location.origin}/t.js" data-lander="${l.slug}"><\/script>`;
+    const ranges = [['today','Hoy'],['yesterday','Ayer'],['7d','7 días'],['30d','30 días'],['all','Todo']];
+    main.innerHTML = `
+      <div class="title-row">
+        <div><h2>${esc(l.name)}</h2><div class="slug">ID: ${esc(l.slug)}</div></div>
+        <div class="filters">
+          <div class="seg">${ranges.map(([k, t]) => `<button data-r="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+          <select id="camp"><option value="">Todas las campañas</option>${s.campaigns.map((c) => `<option ${c === campaign ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+          <select id="cmp"><option value="">Comparar con…</option>${landers.filter((x) => x.slug !== current).map((x) => `<option value="${esc(x.slug)}" ${x.slug === compareTo ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+          <button class="btn ghost" id="refresh">↻</button>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>Visitantes</span><b>${fmt(s.visitors)}</b></div>
+        <div class="kpi"><span>Clics en llamar</span><b>${fmt(s.calls)}</b></div>
+        <div class="kpi"><span>Conversión a llamada</span><b>${pctTxt(pct(s.calls, s.visitors))}</b></div>
+      </div>
+      <div class="funnels ${s2 ? 'two' : ''}">
+        ${funnelHTML(l.name, s)}
+        ${s2 ? funnelHTML(other.name, s2) : ''}
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 10px;font-size:15px">Script para esta lander</h3>
+        <div class="snippet"><code id="snip">${esc(snippet)}</code><button class="btn" id="copy">Copiar</button></div>
+        <p class="help">Pégalo en el <code>&lt;head&gt;</code> o antes de <code>&lt;/body&gt;</code>. Cuenta visitas, clics en botones y clics en teléfono solo.
+        Para pasos con nombre, agrega <code>data-qt-step="Pregunta 1"</code> a cada panel del quiz.
+        Para no contarte a ti mismo, abre la lander una vez con <code>?qt_ignore=1</code>.</p>
+        <p class="help" style="margin-top:14px"><button class="btn danger" id="del">Borrar lander y sus datos</button></p>
+      </div>`;
+    main.querySelectorAll('.seg button').forEach((b) => b.onclick = () => { range = b.dataset.r; load(); });
+    $('camp').onchange = (e) => { campaign = e.target.value; load(); };
+    $('cmp').onchange = (e) => { compareTo = e.target.value; load(); };
+    $('refresh').onclick = async () => { landers = await api('/landers'); renderList(); load(); };
+    $('copy').onclick = () => { navigator.clipboard.writeText(snippet); $('copy').textContent = '¡Copiado!'; setTimeout(() => $('copy').textContent = 'Copiar', 1500); };
+    $('del').onclick = async () => {
+      if (!confirm(`¿Borrar "${l.name}" y todos sus datos? No se puede deshacer.`)) return;
+      await api('/landers?slug=' + encodeURIComponent(l.slug), { method: 'DELETE' });
+      landers = await api('/landers'); current = null; renderList();
+      if (landers[0]) select(landers[0].slug); else main.innerHTML = '<div class="empty">No hay landers.</div>';
+    };
+  } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+
+// Se actualiza solo cada 60 segundos
+setInterval(() => { if (current && !document.hidden && PASS) load(); }, 60000);
+
+if (PASS) { $('pass').value = PASS; login(); } else showLogin();
+</script>
+</body>
+</html>
