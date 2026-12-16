@@ -180,6 +180,78 @@
   @keyframes fade{from{opacity:0}}
   @keyframes pop{from{opacity:0;transform:scale(.96) translateY(6px)}}
 
+  /* Reporte de todas las landers */
+  .nav-item{display:flex;align-items:center;gap:10px;margin:12px 10px 0;padding:10px;border-radius:11px;cursor:pointer;font-weight:600;color:var(--ink2);transition:background .12s}
+  .nav-item:hover{background:var(--line2)}
+  .nav-item.active{background:var(--brand-soft);color:var(--brand-ink)}
+  .nav-item .avatar{background:linear-gradient(135deg,var(--brand),var(--brand2))}
+  main.wide{max-width:none}
+  .rep-help{color:var(--muted);font-size:13px;margin:-8px 0 16px}
+  .rep-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:#fff;box-shadow:var(--shadow)}
+  table.rep{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+  .rep th,.rep td{padding:11px 14px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line2)}
+  .rep th{position:sticky;top:0;background:#fafbfd;font-size:12px;font-weight:650;color:var(--muted);cursor:pointer;user-select:none;border-bottom:1px solid var(--line)}
+  .rep th:hover{color:var(--ink)}
+  .rep th.sorted{color:var(--brand-ink)}
+  .rep th .arr{display:inline-block;width:10px;margin-left:3px}
+  .rep th:first-child,.rep td:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1;border-right:1px solid var(--line2)}
+  .rep th:first-child{background:#fafbfd;z-index:2}
+  .rep tbody tr:hover td{background:#fafaff}
+  .rep tbody tr:last-child td{border-bottom:none}
+  .rep .lname{display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;color:var(--ink);max-width:260px}
+  .rep .lname span{overflow:hidden;text-overflow:ellipsis}
+  .rep .lname:hover span{color:var(--brand-ink);text-decoration:underline}
+  .rep .lname .avatar{width:26px;height:26px;border-radius:8px;font-size:11px}
+  .rep .camp{display:block;color:var(--muted);font-size:12px;font-weight:500;margin:2px 0 0 35px;max-width:225px;overflow:hidden;text-overflow:ellipsis}
+  .rep .n{font-weight:650;color:var(--ink)}
+  .rep .sn{display:block;color:var(--faint);font-size:11.5px;max-width:140px;overflow:hidden;text-overflow:ellipsis;margin-left:auto}
+  .rep .p{display:table;margin:3px 0 0 auto;font-size:11.5px;font-weight:650;padding:1px 6px;border-radius:6px}
+  .rep .p.good{background:var(--green-soft);color:#047857}.rep .p.mid{background:var(--amber-soft);color:#b45309}.rep .p.bad{background:var(--red-soft);color:#b91c1c}
+  .rep .dash{color:var(--faint)}
+  .rep .conv{font-weight:700;font-size:14.5px}
+  .rep tfoot td{background:#fafbfd;font-weight:700;border-top:1px solid var(--line);border-bottom:none}
+  .rep tfoot td:first-child{background:#fafbfd}
+  .side-filter{padding:0 16px 8px}
+  .side-filter select.input{width:100%;max-width:none}
+  .side-tag{display:inline-block;font-style:normal;font-size:11px;font-weight:600;color:var(--brand-ink);background:var(--brand-soft);border-radius:6px;padding:0 6px;margin:1px 0 2px}
+  .h-edit{display:flex;align-items:center;gap:8px}
+  .btn.icon.sm{width:30px;height:30px;padding:6px;border-radius:8px}
+  .rep .ck{width:36px;text-align:center;padding-left:12px;padding-right:0;border-right:none}
+  .rep .ck input{width:16px;height:16px;accent-color:var(--brand);cursor:pointer;margin:0}
+  .rep tr.picked td{background:#f7f7ff}
+  .cmp-bar{position:sticky;bottom:16px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#0f172a;color:#fff;border-radius:14px;padding:10px 12px 10px 18px;box-shadow:var(--shadow-lg)}
+  .cmp-bar .btn.ghost{background:transparent;color:#cbd5e1;border-color:#334155}
+  .cmp{table-layout:fixed}
+  .cmp th,.cmp td{text-align:center}
+  .cmp th:first-child,.cmp td:first-child{text-align:left;width:200px}
+  .cmp thead th{cursor:default;vertical-align:top;padding:16px 14px;background:#fff;white-space:normal}
+  .cmp thead .lname{justify-content:center;max-width:none}
+  .cmp thead .tagpill{display:inline-block;margin-top:6px}
+  .cmp .rowh b{display:block;color:var(--ink);font-size:13.5px}
+  .cmp td.rowh{white-space:normal}
+  .cmp .rowh small{color:var(--faint);font-size:11.5px}
+  .cmp tr.sec td{background:#fafbfd;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:8px 14px;text-align:left}
+  .cmp .big{font-size:20px;font-weight:750;letter-spacing:-.02em;color:var(--ink)}
+  .cmp .sn{margin:0 auto}
+  .rep-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:-6px 0 12px}
+  .tag-filter{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .tag-filter span{color:var(--muted);font-size:12.5px;font-weight:600;margin-right:2px}
+  .tagpill{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .12s}
+  .tagpill:hover{border-color:var(--brand);color:var(--brand-ink)}
+  .tagpill.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .tagpill.empty{color:var(--faint);border-style:dashed}
+  .tagpill.empty.on{color:#fff;border-style:solid}
+  .tag-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .rep td.tl,.rep th.tl{text-align:left}
+  .rep .pp{display:inline-block;font-size:15px;font-weight:750;padding:2px 8px;border-radius:7px;letter-spacing:-.01em}
+  .rep .pp.good{background:var(--green-soft);color:#047857}.rep .pp.mid{background:var(--amber-soft);color:#b45309}.rep .pp.bad{background:var(--red-soft);color:#b91c1c}
+  .rep .nn{display:block;color:var(--muted);font-size:11.5px;margin-top:3px}
+  .rep td.win{box-shadow:inset 0 0 0 2px #34d399;background:#f3fcf8}
+  .rep tbody tr:hover td.win{background:#ecfaf3}
+  .rep td.win .pp::before{content:"★ ";font-size:12px}
+  .win-key{display:inline-block;padding:0 6px;border-radius:5px;box-shadow:inset 0 0 0 2px #34d399;background:#f3fcf8;color:#047857;font-weight:650}
+  .id-pill + .tagpill{margin:7px 0 0 6px;vertical-align:top}
+
   @media(max-width:1100px){.kpis{grid-template-columns:1fr 1fr}.funnels.two{grid-template-columns:1fr}}
   @media(max-width:860px){
     .layout{grid-template-columns:1fr}
@@ -215,7 +287,9 @@
         <input id="newName" class="input" placeholder="Nueva lander…" maxlength="80">
         <button class="btn" type="submit" title="Crear lander"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Crear</button>
       </form>
+      <div class="nav-item" id="navReport"><div class="avatar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-3"/></svg></div>Reporte de todas</div>
       <div class="side-title">Landers</div>
+      <div class="side-filter"><select id="tagSel" class="input" title="Filtrar por etiqueta"></select></div>
       <div id="list"></div>
       <div class="side-foot"><button class="btn ghost" id="logout"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Salir</button></div>
     </aside>
@@ -229,6 +303,17 @@
 const API = '/api';
 let PASS = localStorage.getItem('qt_pass') || '';
 let landers = [], current = null, range = '7d', campaign = '', compareTo = '';
+let view = localStorage.getItem('qt_view') || 'lander', repBy = '', repSort = { key: 'visitors', dir: -1 };
+let tagFilter = localStorage.getItem('qt_tag') || '', compareKeys = [];
+const NO_TAG = '(sin etiqueta)';
+const tagOf = (x) => x.tag || NO_TAG;
+// Opciones de la lista desplegable de etiquetas
+function tagOptions(list) {
+  const tags = [...new Set(list.map(tagOf))].sort((a, b) => (a === NO_TAG) - (b === NO_TAG) || a.localeCompare(b));
+  if (tagFilter && !tags.includes(tagFilter)) tagFilter = '';
+  return `<option value="">Todas las etiquetas</option>${tags.map((t) => `<option value="${esc(t)}" ${t === tagFilter ? 'selected' : ''}>${esc(t)}</option>`).join('')}`;
+}
+function setTagFilter(t) { tagFilter = t; localStorage.setItem('qt_tag', t); renderList(); if (view === 'report') loadReport(); }
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('es');
@@ -245,6 +330,7 @@ const ICON = {
   eraser: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L11 21"/><path d="M22 21H7M5 11l9 9"/></svg>',
   trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>',
   chart: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-3"/></svg>',
+  pencil: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
 };
 const COLORS = ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#06b6d4','#3b82f6','#f43f5e'];
@@ -305,7 +391,8 @@ async function login() {
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
     renderList();
     const saved = localStorage.getItem('qt_current');
-    if (landers.find((l) => l.slug === saved)) select(saved);
+    if (view === 'report' && landers.length) showReport();
+    else if (landers.find((l) => l.slug === saved)) select(saved);
     else if (landers[0]) select(landers[0].slug);
     else renderWelcome();
   } catch (e) { if (e.message !== '401') $('loginErr').textContent = e.message; }
@@ -315,14 +402,19 @@ $('pass').onkeydown = (e) => { if (e.key === 'Enter') login(); };
 $('logout').onclick = () => { localStorage.removeItem('qt_pass'); PASS = ''; showLogin(); };
 
 function renderList() {
-  $('list').innerHTML = landers.length ? landers.map((l) => `
+  $('tagSel').parentElement.classList.toggle('hidden', !landers.some((l) => l.tag));
+  $('tagSel').innerHTML = tagOptions(landers);
+  $('tagSel').onchange = (e) => setTagFilter(e.target.value);
+  const shown = landers.filter((l) => !tagFilter || tagOf(l) === tagFilter);
+  $('list').innerHTML = shown.length ? shown.map((l) => `
     <div class="lander-item ${current === l.slug ? 'active' : ''}" data-slug="${esc(l.slug)}" title="${esc(l.name)}">
       <div class="avatar" style="background:${colorFor(l.slug)}">${esc(initials(l.name))}</div>
       <div class="meta"><b>${esc(l.name)}</b>
-        <small><span>${fmt(l.visits)} visitas</span><span>${fmt(l.calls)} llamar${l.visits ? ' · ' + pctTxt(pct(l.calls, l.visits)) : ''}</span></small>
+        ${l.tag ? `<i class="side-tag">${esc(l.tag)}</i>` : ''}<small><span>${fmt(l.visits)} visitas</span><span>${fmt(l.calls)} llamar${l.visits ? ' · ' + pctTxt(pct(l.calls, l.visits)) : ''}</span></small>
       </div>
     </div>`).join('') : '<p class="side-empty">Todavía no hay landers.</p>';
   document.querySelectorAll('.lander-item').forEach((el) => el.onclick = () => select(el.dataset.slug));
+  $('navReport').classList.toggle('active', view === 'report');
 }
 
 async function createLander(name) {
@@ -342,7 +434,7 @@ $('newForm').onsubmit = async (e) => {
 };
 
 function renderWelcome() {
-  current = null;
+  current = null; view = 'lander'; $('main').classList.remove('wide');
   $('main').innerHTML = `<div class="hero">
     <div class="logo lg"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg></div>
     <h2>Crea tu primera lander</h2>
@@ -382,6 +474,7 @@ function select(slug) {
     $('main').innerHTML = `<div class="skeleton" style="height:60px;margin-bottom:22px;max-width:420px"></div><div class="kpis">${'<div class="skeleton" style="height:104px"></div>'.repeat(4)}</div><div class="skeleton" style="height:320px"></div>`;
   }
   current = slug; localStorage.setItem('qt_current', slug);
+  view = 'lander'; localStorage.setItem('qt_view', view); $('main').classList.remove('wide');
   renderList(); load();
 }
 
@@ -451,6 +544,8 @@ async function deleteLander(l) {
 }
 
 async function load() {
+  if (view === 'report') return loadReport();
+  if (view === 'compare') return loadCompare();
   const l = landers.find((x) => x.slug === current);
   if (!l) return;
   const main = $('main');
@@ -464,7 +559,7 @@ async function load() {
     const conv = pct(s.calls, s.visitors);
     main.innerHTML = `
       <div class="title-row">
-        <div><h2>${esc(l.name)}</h2><div class="id-pill"><span class="live"></span>ID: ${esc(l.slug)}</div></div>
+        <div><h2 class="h-edit">${esc(l.name)}<button class="btn ghost icon sm" id="editBtn" title="Cambiar nombre y etiqueta">${ICON.pencil}</button></h2><div class="id-pill"><span class="live"></span>ID: ${esc(l.slug)}</div><button class="tagpill ${l.tag ? '' : 'empty'}" id="tagBtn" title="Etiqueta para agrupar landers">${l.tag ? esc(l.tag) : '+ etiqueta'}</button></div>
         <div class="filters">
           <div class="seg">${ranges.map(([k, t]) => `<button data-r="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join('')}</div>
           <select id="camp" class="input"><option value="">Todas las campañas</option>${s.campaigns.map((c) => `<option ${c === campaign ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
@@ -507,13 +602,270 @@ async function load() {
     $('cmp').onchange = (e) => { compareTo = e.target.value; load(); };
     $('refresh').onclick = async () => { landers = await api('/landers'); renderList(); await load(); toast('Actualizado'); };
     $('copy').onclick = () => { navigator.clipboard.writeText(snippet); $('copy').innerHTML = ICON.check + '¡Copiado!'; setTimeout(() => { if ($('copy')) $('copy').innerHTML = ICON.copy + 'Copiar'; }, 1500); };
+    $('tagBtn').onclick = $('editBtn').onclick = async () => { if (await editModal(l)) load(); };
     $('clear').onclick = () => deleteData(l);
     $('del').onclick = () => deleteLander(l);
   } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
 }
 
+// ---------- Reporte de todas las landers: % que pasa de cada página a la siguiente ----------
+function showReport() {
+  view = 'report'; current = null; localStorage.setItem('qt_view', view);
+  $('main').classList.add('wide');
+  $('main').innerHTML = `<div class="skeleton" style="height:60px;margin-bottom:22px;max-width:420px"></div><div class="skeleton" style="height:320px"></div>`;
+  renderList(); loadReport();
+}
+$('navReport').onclick = showReport;
+
+const rowKey = (r) => r.slug + '|' + (r.campaign || '');
+const RANGES = [['today','Hoy'],['yesterday','Ayer'],['7d','7 días'],['30d','30 días'],['all','Todo']];
+const MIN_BASE = 10; // personas mínimas en el paso para competir por "la mejor"
+
+async function fetchReport() {
+  const [from, to] = rangeDates();
+  const p = new URLSearchParams();
+  if (from) p.set('from', from.toISOString());
+  if (to) p.set('to', to.toISOString());
+  if (repBy) p.set('by', repBy);
+  return (await api('/report?' + p)).rows;
+}
+
+// Pantallas de una lander por posición, con la misma definición de CTR que el embudo:
+// CTR = hicieron clic ÷ vieron la pantalla.
+//  - Visita: "clic" = empezaron el quiz (vieron el primer paso).
+//  - Pregunta: "clic" = personas que hicieron clic en esa pregunta (si no hay clics, las del paso siguiente).
+//  - Última pantalla: "clic" = clic en llamar.
+function repTransitions(r) {
+  const st = r.steps;
+  const steps = [{ name: 'Visita', n: st.length ? st[0].visitors : r.calls, base: r.visitors }];
+  st.forEach((s, i) => {
+    const last = i === st.length - 1;
+    const n = last ? r.calls : (s.clicked || st[i + 1].visitors);
+    steps.push({ name: s.name, n: Math.min(n, s.visitors), base: s.visitors });
+  });
+  return { steps };
+}
+const trPct = (t) => (t && t.base ? t.n / t.base * 100 : null);
+const colTitle = (i) => i === 0 ? 'Visita CTR' : `Pág ${i} CTR`;
+// Mejor % entre varias transiciones (null si no hay al menos 2 con base suficiente)
+function bestOf(list) {
+  const vals = list.filter((t) => t && t.base >= MIN_BASE).map(trPct);
+  return vals.length >= 2 ? Math.max(...vals) : null;
+}
+function trCell(t, top, tag = 'td') {
+  const v = trPct(t);
+  if (v === null) return `<${tag}><span class="dash">—</span></${tag}>`;
+  const win = top !== null && t.base >= MIN_BASE && v === top;
+  return `<${tag} class="${win ? 'win' : ''}" title="De ${fmt(t.base)} que vieron «${esc(t.name)}», ${fmt(t.n)} hicieron clic"><span class="pp ${rateClass(v)}">${pctTxt(v)}</span><span class="nn">${fmt(t.n)} de ${fmt(t.base)} hicieron clic</span><span class="sn">${esc(t.name)}</span></${tag}>`;
+}
+
+function repValue(r, key) {
+  if (key === 'name') return (r.name + ' ' + (r.campaign || '')).toLowerCase();
+  if (key === 'tag') return (r.tag || '~').toLowerCase();
+  if (key === 'visitors') return r.visitors;
+  if (key === 'calls') return r.calls;
+  if (key === 'conv') return r.visitors ? r.calls / r.visitors : -1;
+  const tr = repTransitions(r);
+  const v = trPct(tr.steps[+key.slice(1)]);
+  return v === null ? -1 : v;
+}
+
+// Ventana para cambiar el nombre y la etiqueta de una lander (el ID y el script no cambian)
+function editModal(l) {
+  return new Promise((resolve) => {
+    const known = [...new Set(landers.map((x) => x.tag).filter(Boolean))].sort();
+    const ov = document.createElement('div');
+    ov.className = 'overlay';
+    ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+      <h3>Editar lander</h3>
+      <p style="color:var(--muted);font-size:13px">El ID y el script <b>no cambian</b>: no hay que tocar nada en la página.</p>
+      <label>Nombre</label>
+      <input class="input" id="nameIn" maxlength="80" value="${esc(l.name)}" autocomplete="off">
+      <label>Etiqueta (para agrupar y filtrar)</label>
+      <input class="input" id="tagIn" list="tagList" maxlength="40" placeholder="Ej: Medicare" value="${esc(l.tag || '')}" autocomplete="off">
+      <datalist id="tagList">${known.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
+      ${known.length ? `<div class="tag-pick">${known.map((t) => `<button class="tagpill" data-t="${esc(t)}">${esc(t)}</button>`).join('')}<button class="tagpill empty" data-t="">Sin etiqueta</button></div>` : ''}
+      <div class="actions"><button class="btn ghost" data-a="no">Cancelar</button><button class="btn" data-a="ok">Guardar</button></div>
+    </div>`;
+    document.body.appendChild(ov);
+    const nameIn = ov.querySelector('#nameIn'), tagIn = ov.querySelector('#tagIn');
+    const close = (v) => { ov.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const save = async () => {
+      try {
+        await api('/landers?slug=' + encodeURIComponent(l.slug), { method: 'PATCH', body: JSON.stringify({ name: nameIn.value, tag: tagIn.value }) });
+        landers = await api('/landers'); renderList(); close(true); toast('Lander actualizada');
+      } catch (e) { if (e.message !== '401') toast(e.message, true); }
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(false); if (e.key === 'Enter') save(); };
+    document.addEventListener('keydown', onKey);
+    ov.onclick = (e) => { if (e.target === ov) close(false); };
+    ov.querySelector('[data-a=no]').onclick = () => close(false);
+    ov.querySelector('[data-a=ok]').onclick = save;
+    ov.querySelectorAll('.tag-pick .tagpill').forEach((b) => b.onclick = () => { tagIn.value = b.dataset.t; tagIn.focus(); });
+    nameIn.focus(); nameIn.select();
+  });
+}
+
+function repCSV(rows, maxSteps) {
+  const head = ['Lander', 'Etiqueta', ...(repBy ? ['Campaña'] : []), 'Visitas'];
+  for (let i = 0; i < maxSteps; i++) head.push(`${colTitle(i)} (pantalla)`, `${colTitle(i)} vieron`, `${colTitle(i)} hicieron clic`, colTitle(i));
+  head.push('Clic en llamar', 'Conversión (clic llamar / visitas)');
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const P = (t) => { const v = trPct(t); return v === null ? '' : pctTxt(v); };
+  const lines = [head.map(q).join(',')];
+  for (const r of rows) {
+    const tr = repTransitions(r);
+    const row = [r.name, r.tag || '', ...(repBy ? [r.campaign] : []), r.visitors];
+    for (let i = 0; i < maxSteps; i++) {
+      const t = tr.steps[i];
+      if (t) row.push(t.name, t.base, t.n, P(t)); else row.push('', '', '', '');
+    }
+    row.push(r.calls, r.visitors ? pctTxt(pct(r.calls, r.visitors)) : '');
+    lines.push(row.map(q).join(','));
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `reporte-landers-${range}${tagFilter ? '-' + tagFilter.replace(/\W+/g, '-') : ''}.csv`; a.click();
+}
+
+const rangeSeg = (id) => `<div class="seg" id="${id}">${RANGES.map(([key, t]) => `<button data-r="${key}" class="${range === key ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+
+async function loadReport() {
+  const main = $('main');
+  try {
+    const all = await fetchReport();
+    if (view !== 'report') return;
+    const rows = all.filter((r) => !tagFilter || tagOf(r) === tagFilter);
+    compareKeys = compareKeys.filter((key) => all.some((r) => rowKey(r) === key));
+
+    const k = repSort.key, d = repSort.dir;
+    rows.sort((a, b) => { const x = repValue(a, k), y = repValue(b, k); return (x < y ? -1 : x > y ? 1 : 0) * d || b.visitors - a.visitors; });
+
+    const trs = new Map(rows.map((r) => [r, repTransitions(r)]));
+    const maxSteps = Math.max(0, ...rows.map((r) => trs.get(r).steps.length));
+    const bestStep = Array.from({ length: maxSteps }, (_, i) => bestOf(rows.map((r) => trs.get(r).steps[i])));
+
+    const th = (key, label, title) => `<th data-k="${key}" class="${k === key ? 'sorted' : ''}${key === 'tag' || key === 'name' ? ' tl' : ''}" title="${esc(title || 'Ordenar')}">${esc(label)}<span class="arr">${k === key ? (d < 0 ? '↓' : '↑') : ''}</span></th>`;
+    const dash = '<span class="dash">—</span>';
+    const cols = 6 + maxSteps;
+
+    const body = rows.length ? rows.map((r) => {
+      const tr = trs.get(r), key = rowKey(r), on = compareKeys.includes(key);
+      return `<tr class="${on ? 'picked' : ''}">
+        <td class="ck"><input type="checkbox" data-key="${esc(key)}" ${on ? 'checked' : ''} title="Elegir para comparar (máx. 3)"></td>
+        <td><div class="lname" data-slug="${esc(r.slug)}" title="Abrir ${esc(r.name)}"><div class="avatar" style="background:${colorFor(r.slug)}">${esc(initials(r.name))}</div><span>${esc(r.name)}</span></div>${repBy ? `<span class="camp" title="${esc(r.campaign)}">${esc(r.campaign)}</span>` : ''}</td>
+        <td class="tl"><button class="tagpill ${r.tag ? '' : 'empty'}" data-slug="${esc(r.slug)}" title="Cambiar nombre y etiqueta">${r.tag ? esc(r.tag) : '+ etiqueta'}</button></td>
+        <td><span class="n">${fmt(r.visitors)}</span></td>
+        ${Array.from({ length: maxSteps }, (_, i) => trCell(tr.steps[i], bestStep[i])).join('')}
+        <td><span class="n">${fmt(r.calls)}</span></td>
+        <td>${r.visitors ? `<span class="conv">${pctTxt(pct(r.calls, r.visitors))}</span>` : dash}</td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="${cols}"><div class="empty"><div class="ico">${ICON.chart}</div><b>Sin datos en este periodo</b>Prueba con otro rango de fechas o con otra etiqueta.</div></td></tr>`;
+
+    main.innerHTML = `
+      <div class="title-row">
+        <div><h2>Reporte de todas las landers</h2></div>
+        <div class="filters">
+          ${rangeSeg('repRange')}
+          <select id="repTag" class="input" title="Filtrar por etiqueta">${tagOptions(all)}</select>
+          <div class="seg" id="repBy"><button data-b="" class="${repBy ? '' : 'on'}">Por lander</button><button data-b="campaign" class="${repBy ? 'on' : ''}">Por campaña</button></div>
+          <button class="btn ghost" id="repCsv" title="Descargar como CSV (Excel / Sheets)">CSV</button>
+          <button class="btn ghost icon" id="refresh" title="Actualizar">${ICON.refresh}</button>
+        </div>
+      </div>
+      <p class="rep-help"><b>CTR de cada pantalla</b> = de las personas que la vieron, el % que hizo clic (Visita: empezó el quiz · Pregunta: respondió · Pantalla final: clic en llamar). Se compara por posición (página 1, 2, 3…), aunque las landers tengan distinta cantidad de preguntas. <span class="win-key">★ Verde</span> = la mejor de esa columna. Marca hasta <b>3 landers</b> para compararlas lado a lado.</p>
+      <div class="rep-wrap"><table class="rep">
+        <thead><tr><th class="ck"></th>${th('name', 'Lander')}${th('tag', 'Etiqueta')}${th('visitors', 'Visitas', 'Visitantes únicos')}${Array.from({ length: maxSteps }, (_, i) => th('t' + i, colTitle(i), 'De los que vieron esta página, % que hizo clic en una respuesta (o en llamar)')).join('')}${th('calls', 'Clic en llamar', 'Personas únicas que tocaron el teléfono')}${th('conv', 'Conversión', 'Clic en llamar ÷ visitas')}</tr></thead>
+        <tbody>${body}</tbody>
+      </table></div>
+      ${compareKeys.length ? `<div class="cmp-bar"><span><b>${compareKeys.length}</b> de 3 elegidas para comparar</span><span style="display:flex;gap:8px"><button class="btn ghost" id="cmpClear">Limpiar</button><button class="btn" id="cmpGo" ${compareKeys.length < 2 ? 'disabled title="Elige al menos 2"' : ''}>Comparar ${compareKeys.length}</button></span></div>` : ''}`;
+
+    main.querySelectorAll('#repRange button').forEach((b) => b.onclick = () => { range = b.dataset.r; loadReport(); });
+    main.querySelectorAll('#repBy button').forEach((b) => b.onclick = () => { if (repBy !== b.dataset.b) compareKeys = []; repBy = b.dataset.b; loadReport(); });
+    $('repTag').onchange = (e) => setTagFilter(e.target.value);
+    main.querySelectorAll('.rep th[data-k]').forEach((h) => h.onclick = () => {
+      const key = h.dataset.k;
+      repSort = { key, dir: repSort.key === key ? -repSort.dir : (key === 'name' || key === 'tag' ? 1 : -1) };
+      loadReport();
+    });
+    main.querySelectorAll('.ck input').forEach((c) => c.onchange = () => {
+      const key = c.dataset.key;
+      if (c.checked && compareKeys.length >= 3) { c.checked = false; toast('Máximo 3 landers para comparar', true); return; }
+      compareKeys = c.checked ? [...compareKeys, key] : compareKeys.filter((x) => x !== key);
+      loadReport();
+    });
+    main.querySelectorAll('.lname').forEach((el) => el.onclick = () => select(el.dataset.slug));
+    main.querySelectorAll('td .tagpill').forEach((b) => b.onclick = async () => {
+      const l = landers.find((x) => x.slug === b.dataset.slug);
+      if (l && await editModal(l)) loadReport();
+    });
+    if ($('cmpClear')) $('cmpClear').onclick = () => { compareKeys = []; loadReport(); };
+    if ($('cmpGo')) $('cmpGo').onclick = showCompare;
+    $('repCsv').onclick = () => repCSV(rows, maxSteps);
+    $('refresh').onclick = async () => { landers = await api('/landers'); renderList(); await loadReport(); toast('Actualizado'); };
+  } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
+}
+
+// ---------- Comparar 2 o 3 landers lado a lado ----------
+function showCompare() {
+  view = 'compare';
+  $('main').innerHTML = `<div class="skeleton" style="height:60px;margin-bottom:22px;max-width:420px"></div><div class="skeleton" style="height:420px"></div>`;
+  loadCompare();
+}
+
+async function loadCompare() {
+  const main = $('main');
+  try {
+    const all = await fetchReport();
+    if (view !== 'compare') return;
+    const rows = compareKeys.map((key) => all.find((r) => rowKey(r) === key)).filter(Boolean);
+    if (rows.length < 2) { showReport(); return; }
+    const trs = rows.map(repTransitions);
+    const maxSteps = Math.max(0, ...trs.map((t) => t.steps.length));
+    const n = rows.length;
+
+    // Fila de números simples; marca la mejor si se pide (higher = mejor)
+    const plainRow = (label, sub, vals, fmtV, mark) => {
+      const ok = vals.filter((v) => v !== null);
+      const top = mark && ok.length >= 2 ? Math.max(...ok) : null;
+      return `<tr><td class="rowh"><b>${label}</b><small>${sub}</small></td>${vals.map((v) => `<td class="${top !== null && v === top ? 'win' : ''}">${v === null ? '<span class="dash">—</span>' : `<span class="big">${fmtV(v)}</span>`}</td>`).join('')}</tr>`;
+    };
+    const stepRows = Array.from({ length: maxSteps }, (_, i) => {
+      const list = trs.map((t) => t.steps[i]);
+      const top = bestOf(list);
+      return `<tr><td class="rowh"><b>${colTitle(i)}</b><small>% de los que la vieron que hizo clic</small></td>${list.map((t) => trCell(t, top)).join('')}</tr>`;
+    }).join('');
+
+    main.innerHTML = `
+      <div class="title-row">
+        <div><button class="btn ghost" id="back">← Volver al reporte</button><h2 style="margin-top:12px">Comparar ${n} landers</h2></div>
+        <div class="filters">${rangeSeg('cmpRange')}<button class="btn ghost icon" id="refresh" title="Actualizar">${ICON.refresh}</button></div>
+      </div>
+      <div class="rep-wrap"><table class="rep cmp">
+        <thead><tr><th></th>${rows.map((r) => `<th>
+          <div class="lname" data-slug="${esc(r.slug)}" title="Abrir ${esc(r.name)}"><div class="avatar" style="background:${colorFor(r.slug)}">${esc(initials(r.name))}</div><span>${esc(r.name)}</span></div>
+          ${r.campaign ? `<span class="nn">${esc(r.campaign)}</span>` : ''}${r.tag ? `<span class="tagpill" style="cursor:default">${esc(r.tag)}</span>` : ''}
+        </th>`).join('')}</tr></thead>
+        <tbody>
+          <tr class="sec"><td colspan="${n + 1}">Resumen</td></tr>
+          ${plainRow('Visitas', 'visitantes únicos', rows.map((r) => r.visitors), fmt, false)}
+          ${plainRow('Clic en llamar', 'personas únicas', rows.map((r) => r.calls), fmt, false)}
+          ${plainRow('Conversión', 'clic en llamar ÷ visitas', rows.map((r) => r.visitors >= MIN_BASE ? pct(r.calls, r.visitors) : null), pctTxt, true)}
+          <tr class="sec"><td colspan="${n + 1}">CTR de cada paso</td></tr>
+          ${stepRows}
+        </tbody>
+      </table></div>
+      <p class="rep-help" style="margin-top:12px"><span class="win-key">★ Verde</span> = la mejor en esa fila (con al menos ${MIN_BASE} personas en el paso). Debajo de cada %: cuántas hicieron clic de cuántas vieron la página, y su nombre.</p>`;
+
+    $('back').onclick = showReport;
+    main.querySelectorAll('#cmpRange button').forEach((b) => b.onclick = () => { range = b.dataset.r; loadCompare(); });
+    main.querySelectorAll('.lname').forEach((el) => el.onclick = () => select(el.dataset.slug));
+    $('refresh').onclick = async () => { await loadCompare(); toast('Actualizado'); };
+  } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
+}
+
 // Se actualiza solo cada 60 segundos (no mientras hay una ventana de confirmación abierta)
-setInterval(() => { if (current && !document.hidden && PASS && !document.querySelector('.overlay')) load(); }, 60000);
+setInterval(() => { if ((current || view !== 'lander') && !document.hidden && PASS && !document.querySelector('.overlay')) load(); }, 60000);
 
 if (PASS) { $('pass').value = PASS; login(); } else showLogin();
 </script>
