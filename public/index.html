@@ -165,6 +165,38 @@
   @keyframes fade{from{opacity:0}}
   @keyframes pop{from{opacity:0;transform:scale(.96) translateY(6px)}}
 
+  /* Reporte de todas las landers */
+  .nav-item{display:flex;align-items:center;gap:10px;margin:12px 10px 0;padding:10px;border-radius:11px;cursor:pointer;font-weight:600;color:var(--ink2);transition:background .12s}
+  .nav-item:hover{background:var(--line2)}
+  .nav-item.active{background:var(--brand-soft);color:var(--brand-ink)}
+  .nav-item .avatar{background:linear-gradient(135deg,var(--brand),var(--brand2))}
+  main.wide{max-width:none}
+  .rep-help{color:var(--muted);font-size:13px;margin:-8px 0 16px}
+  .rep-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:#fff;box-shadow:var(--shadow)}
+  table.rep{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+  .rep th,.rep td{padding:11px 14px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line2)}
+  .rep th{position:sticky;top:0;background:#fafbfd;font-size:12px;font-weight:650;color:var(--muted);cursor:pointer;user-select:none;border-bottom:1px solid var(--line)}
+  .rep th:hover{color:var(--ink)}
+  .rep th.sorted{color:var(--brand-ink)}
+  .rep th .arr{display:inline-block;width:10px;margin-left:3px}
+  .rep th:first-child,.rep td:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1;border-right:1px solid var(--line2)}
+  .rep th:first-child{background:#fafbfd;z-index:2}
+  .rep tbody tr:hover td{background:#fafaff}
+  .rep tbody tr:last-child td{border-bottom:none}
+  .rep .lname{display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600;color:var(--ink);max-width:260px}
+  .rep .lname span{overflow:hidden;text-overflow:ellipsis}
+  .rep .lname:hover span{color:var(--brand-ink);text-decoration:underline}
+  .rep .lname .avatar{width:26px;height:26px;border-radius:8px;font-size:11px}
+  .rep .camp{display:block;color:var(--muted);font-size:12px;font-weight:500;margin:2px 0 0 35px;max-width:225px;overflow:hidden;text-overflow:ellipsis}
+  .rep .n{font-weight:650;color:var(--ink)}
+  .rep .sn{display:block;color:var(--faint);font-size:11.5px;max-width:140px;overflow:hidden;text-overflow:ellipsis;margin-left:auto}
+  .rep .p{display:table;margin:3px 0 0 auto;font-size:11.5px;font-weight:650;padding:1px 6px;border-radius:6px}
+  .rep .p.good{background:var(--green-soft);color:#047857}.rep .p.mid{background:var(--amber-soft);color:#b45309}.rep .p.bad{background:var(--red-soft);color:#b91c1c}
+  .rep .dash{color:var(--faint)}
+  .rep .conv{font-weight:700;font-size:14.5px}
+  .rep tfoot td{background:#fafbfd;font-weight:700;border-top:1px solid var(--line);border-bottom:none}
+  .rep tfoot td:first-child{background:#fafbfd}
+
   @media(max-width:1100px){.kpis{grid-template-columns:1fr 1fr}.funnels.two{grid-template-columns:1fr}}
   @media(max-width:860px){
     .layout{grid-template-columns:1fr}
@@ -200,6 +232,7 @@
         <input id="newName" class="input" placeholder="Nueva lander…" maxlength="80">
         <button class="btn" type="submit" title="Crear lander"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Crear</button>
       </form>
+      <div class="nav-item" id="navReport"><div class="avatar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-3"/></svg></div>Reporte de todas</div>
       <div class="side-title">Landers</div>
       <div id="list"></div>
       <div class="side-foot"><button class="btn ghost" id="logout"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Salir</button></div>
@@ -214,6 +247,7 @@
 const API = '/api';
 let PASS = localStorage.getItem('qt_pass') || '';
 let landers = [], current = null, range = '7d', campaign = '', compareTo = '';
+let view = localStorage.getItem('qt_view') || 'lander', repBy = '', repSort = { key: 'visitors', dir: -1 };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('es');
@@ -290,7 +324,8 @@ async function login() {
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
     renderList();
     const saved = localStorage.getItem('qt_current');
-    if (landers.find((l) => l.slug === saved)) select(saved);
+    if (view === 'report' && landers.length) showReport();
+    else if (landers.find((l) => l.slug === saved)) select(saved);
     else if (landers[0]) select(landers[0].slug);
     else renderWelcome();
   } catch (e) { if (e.message !== '401') $('loginErr').textContent = e.message; }
@@ -308,6 +343,7 @@ function renderList() {
       </div>
     </div>`).join('') : '<p class="side-empty">Todavía no hay landers.</p>';
   document.querySelectorAll('.lander-item').forEach((el) => el.onclick = () => select(el.dataset.slug));
+  $('navReport').classList.toggle('active', view === 'report');
 }
 
 async function createLander(name) {
@@ -327,7 +363,7 @@ $('newForm').onsubmit = async (e) => {
 };
 
 function renderWelcome() {
-  current = null;
+  current = null; view = 'lander'; $('main').classList.remove('wide');
   $('main').innerHTML = `<div class="hero">
     <div class="logo lg"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg></div>
     <h2>Crea tu primera lander</h2>
@@ -367,6 +403,7 @@ function select(slug) {
     $('main').innerHTML = `<div class="skeleton" style="height:60px;margin-bottom:22px;max-width:420px"></div><div class="kpis">${'<div class="skeleton" style="height:104px"></div>'.repeat(4)}</div><div class="skeleton" style="height:320px"></div>`;
   }
   current = slug; localStorage.setItem('qt_current', slug);
+  view = 'lander'; localStorage.setItem('qt_view', view); $('main').classList.remove('wide');
   renderList(); load();
 }
 
@@ -426,6 +463,7 @@ async function deleteLander(l) {
 }
 
 async function load() {
+  if (view === 'report') return loadReport();
   const l = landers.find((x) => x.slug === current);
   if (!l) return;
   const main = $('main');
@@ -487,8 +525,124 @@ async function load() {
   } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
 }
 
+// ---------- Reporte de todas las landers (una fila por lander, columnas como en Meta) ----------
+function showReport() {
+  view = 'report'; current = null; localStorage.setItem('qt_view', view);
+  $('main').classList.add('wide');
+  $('main').innerHTML = `<div class="skeleton" style="height:60px;margin-bottom:22px;max-width:420px"></div><div class="skeleton" style="height:320px"></div>`;
+  renderList(); loadReport();
+}
+$('navReport').onclick = showReport;
+
+let repRows = [];
+// Valor por el que se ordena cada columna
+function repValue(r, key) {
+  if (key === 'name') return (r.name + ' ' + (r.campaign || '')).toLowerCase();
+  if (key === 'visitors') return r.visitors;
+  if (key === 'calls') return r.calls;
+  if (key === 'conv') return r.visitors ? r.calls / r.visitors : -1;
+  if (key.startsWith('s')) { const st = r.steps[+key.slice(1)]; return st ? st.visitors : -1; }
+  return 0;
+}
+
+// Celda de paso: personas que llegaron + % que siguió desde el paso anterior
+function repCell(n, prev, sub) {
+  const p = pct(n, prev);
+  return `<span class="n">${fmt(n)}</span>${sub ? `<span class="sn" title="${esc(sub)}">${esc(sub)}</span>` : ''}${prev ? `<span class="p ${rateClass(p)}">${pctTxt(p)}</span>` : ''}`;
+}
+
+function repCSV(maxSteps) {
+  const head = ['Lander', ...(repBy ? ['Campaña'] : []), 'Visitas'];
+  for (let i = 0; i < maxSteps; i++) head.push(`Paso ${i + 1}`, `Paso ${i + 1} (nombre)`, `Paso ${i + 1} % siguió`);
+  head.push('Clic en llamar', 'Clic en llamar % siguió', 'Conversión (clic llamar / visitas)');
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [head.map(q).join(',')];
+  for (const r of repRows) {
+    const row = [r.name, ...(repBy ? [r.campaign] : []), r.visitors];
+    let prev = r.visitors;
+    for (let i = 0; i < maxSteps; i++) {
+      const st = r.steps[i];
+      if (st) { row.push(st.visitors, st.name, prev ? pctTxt(pct(st.visitors, prev)) : ''); prev = st.visitors; }
+      else row.push('', '', '');
+    }
+    row.push(r.calls, prev ? pctTxt(pct(r.calls, prev)) : '', r.visitors ? pctTxt(pct(r.calls, r.visitors)) : '');
+    lines.push(row.map(q).join(','));
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `reporte-landers-${range}.csv`; a.click();
+}
+
+async function loadReport() {
+  const main = $('main');
+  try {
+    const [from, to] = rangeDates();
+    const p = new URLSearchParams();
+    if (from) p.set('from', from.toISOString());
+    if (to) p.set('to', to.toISOString());
+    if (repBy) p.set('by', repBy);
+    const { rows } = await api('/report?' + p);
+    if (view !== 'report') return;
+    repRows = rows;
+    const k = repSort.key, d = repSort.dir;
+    rows.sort((a, b) => { const x = repValue(a, k), y = repValue(b, k); return (x < y ? -1 : x > y ? 1 : 0) * d || b.visitors - a.visitors; });
+
+    const ranges = [['today','Hoy'],['yesterday','Ayer'],['7d','7 días'],['30d','30 días'],['all','Todo']];
+    const maxSteps = Math.max(0, ...rows.map((r) => r.steps.length));
+    const th = (key, label, title) => `<th data-k="${key}" class="${k === key ? 'sorted' : ''}" title="${esc(title || 'Ordenar')}">${label}<span class="arr">${k === key ? (d < 0 ? '↓' : '↑') : ''}</span></th>`;
+    const tot = rows.reduce((a, r) => ({ v: a.v + r.visitors, c: a.c + r.calls }), { v: 0, c: 0 });
+
+    const body = rows.length ? rows.map((r) => {
+      let prev = r.visitors;
+      const cells = [];
+      for (let i = 0; i < maxSteps; i++) {
+        const st = r.steps[i];
+        if (!st) { cells.push('<td><span class="dash">—</span></td>'); continue; }
+        cells.push(`<td>${repCell(st.visitors, prev, st.name)}</td>`);
+        prev = st.visitors;
+      }
+      const conv = pct(r.calls, r.visitors);
+      return `<tr>
+        <td><div class="lname" data-slug="${esc(r.slug)}" title="Abrir el embudo de ${esc(r.name)}"><div class="avatar" style="background:${colorFor(r.slug)}">${esc(initials(r.name))}</div><span>${esc(r.name)}</span></div>${repBy ? `<span class="camp" title="${esc(r.campaign)}">${esc(r.campaign)}</span>` : ''}</td>
+        <td><span class="n">${fmt(r.visitors)}</span></td>
+        ${cells.join('')}
+        <td>${repCell(r.calls, r.visitors ? prev : 0)}</td>
+        <td>${r.visitors ? `<span class="conv">${pctTxt(conv)}</span>` : '<span class="dash">—</span>'}</td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="${4 + maxSteps}"><div class="empty"><div class="ico">${ICON.chart}</div><b>Sin datos en este periodo</b>Prueba con otro rango de fechas.</div></td></tr>`;
+
+    main.innerHTML = `
+      <div class="title-row">
+        <div><h2>Reporte de todas las landers</h2></div>
+        <div class="filters">
+          <div class="seg" id="repRange">${ranges.map(([key, t]) => `<button data-r="${key}" class="${range === key ? 'on' : ''}">${t}</button>`).join('')}</div>
+          <div class="seg" id="repBy"><button data-b="" class="${repBy ? '' : 'on'}">Por lander</button><button data-b="campaign" class="${repBy ? 'on' : ''}">Por campaña</button></div>
+          <button class="btn ghost" id="repCsv" title="Descargar como CSV (Excel / Sheets)">Descargar CSV</button>
+          <button class="btn ghost icon" id="refresh" title="Actualizar">${ICON.refresh}</button>
+        </div>
+      </div>
+      <p class="rep-help">Cada paso muestra <b>cuántas personas llegaron</b> y, abajo, <b>qué % de las del paso anterior siguió</b>. Haz clic en una columna para ordenar, o en una lander para ver su embudo.</p>
+      <div class="rep-wrap"><table class="rep">
+        <thead><tr>${th('name', 'Lander')}${th('visitors', 'Visitas', 'Visitantes únicos')}${Array.from({ length: maxSteps }, (_, i) => th('s' + i, `Paso ${i + 1}`, 'Personas que llegaron a este paso')).join('')}${th('calls', 'Clic en llamar', 'Personas únicas que tocaron el teléfono')}${th('conv', 'Conversión', 'Clic en llamar ÷ visitas')}</tr></thead>
+        <tbody>${body}</tbody>
+        ${rows.length > 1 ? `<tfoot><tr><td>Total</td><td>${fmt(tot.v)}</td>${'<td></td>'.repeat(maxSteps)}<td>${fmt(tot.c)}</td><td>${tot.v ? pctTxt(pct(tot.c, tot.v)) : '—'}</td></tr></tfoot>` : ''}
+      </table></div>`;
+
+    main.querySelectorAll('#repRange button').forEach((b) => b.onclick = () => { range = b.dataset.r; loadReport(); });
+    main.querySelectorAll('#repBy button').forEach((b) => b.onclick = () => { repBy = b.dataset.b; loadReport(); });
+    main.querySelectorAll('.rep th').forEach((h) => h.onclick = () => {
+      const key = h.dataset.k;
+      repSort = { key, dir: repSort.key === key ? -repSort.dir : (key === 'name' ? 1 : -1) };
+      loadReport();
+    });
+    main.querySelectorAll('.lname').forEach((el) => el.onclick = () => select(el.dataset.slug));
+    $('repCsv').onclick = () => repCSV(maxSteps);
+    $('refresh').onclick = async () => { landers = await api('/landers'); renderList(); await loadReport(); toast('Actualizado'); };
+  } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
+}
+
 // Se actualiza solo cada 60 segundos (no mientras hay una ventana de confirmación abierta)
-setInterval(() => { if (current && !document.hidden && PASS && !document.querySelector('.overlay')) load(); }, 60000);
+setInterval(() => { if ((current || view === 'report') && !document.hidden && PASS && !document.querySelector('.overlay')) load(); }, 60000);
 
 if (PASS) { $('pass').value = PASS; login(); } else showLogin();
 </script>

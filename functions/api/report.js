@@ -1,0 +1,76 @@
+// Reporte de todas las landers (tipo "reporting" de Meta): una fila por lander
+// (o por lander + campaña) con visitas, cada paso y clics en llamar.
+import { all } from '../../lib/db.js';
+import { json, checkAuth } from '../../lib/http.js';
+
+export async function onRequest({ request, env }) {
+  const denied = checkAuth(request, env);
+  if (denied) return denied;
+
+  const sp = new URL(request.url).searchParams;
+  const byCampaign = sp.get('by') === 'campaign';
+  const start = sp.get('from') ? new Date(sp.get('from')) : new Date('2000-01-01');
+  const end = sp.get('to') ? new Date(sp.get('to')) : new Date(Date.now() + 86400000);
+  if (isNaN(start) || isNaN(end)) return json({ error: 'Fechas inválidas' }, 400);
+
+  const params = [start.toISOString(), end.toISOString()];
+  const where = `ts >= ?1 AND ts < ?2`;
+  const camp = byCampaign ? `COALESCE(campaign, '(sin campaña)')` : `''`;
+
+  try {
+    const [landers, totals, steps] = await Promise.all([
+      all(env, `SELECT slug, name, created_at FROM landers ORDER BY created_at DESC`),
+      all(env, `SELECT lander, ${camp} AS campaign,
+          COUNT(DISTINCT CASE WHEN type = 'view' THEN vid END) AS visitors,
+          COUNT(DISTINCT CASE WHEN type = 'call' THEN vid END) AS calls
+        FROM events WHERE ${where} GROUP BY lander, ${camp}`, params),
+      // Cada paso = personas que lo vieron o hicieron clic dentro de él (igual que /api/stats)
+      all(env, `SELECT lander, ${camp} AS campaign, step,
+          COUNT(DISTINCT vid) AS visitors, SUM(t) AS sum_t, COUNT(t) AS n_t
+        FROM events WHERE ${where} AND type IN ('seen', 'click') AND step IS NOT NULL
+        GROUP BY lander, ${camp}, step`, params),
+    ]);
+
+    // Orden de los pasos por lander (promedio de t de toda la lander, así todas sus campañas
+    // muestran los pasos en el mismo orden)
+    const order = {};
+    for (const s of steps) {
+      const o = ((order[s.lander] ||= {})[s.step] ||= { sum: 0, n: 0 });
+      o.sum += +s.sum_t || 0; o.n += +s.n_t || 0;
+    }
+    const stepNames = {};
+    for (const [lander, m] of Object.entries(order)) {
+      stepNames[lander] = Object.keys(m).sort((a, b) => (m[a].n ? m[a].sum / m[a].n : 0) - (m[b].n ? m[b].sum / m[b].n : 0));
+    }
+
+    const names = Object.fromEntries(landers.map((l) => [l.slug, l.name]));
+    const rows = totals
+      .filter((t) => names[t.lander] !== undefined)
+      .map((t) => {
+        const mine = steps.filter((s) => s.lander === t.lander && s.campaign === t.campaign);
+        return {
+          slug: t.lander,
+          name: names[t.lander],
+          campaign: byCampaign ? t.campaign : null,
+          visitors: +t.visitors || 0,
+          calls: +t.calls || 0,
+          steps: (stepNames[t.lander] || []).map((name) => ({
+            name,
+            visitors: +(mine.find((s) => s.step === name)?.visitors) || 0,
+          })),
+        };
+      });
+
+    // Landers sin datos en el periodo también aparecen (en cero), salvo en el desglose por campaña
+    if (!byCampaign) {
+      for (const l of landers) {
+        if (!rows.some((r) => r.slug === l.slug)) rows.push({ slug: l.slug, name: l.name, campaign: null, visitors: 0, calls: 0, steps: [] });
+      }
+    }
+
+    return json({ rows });
+  } catch (err) {
+    console.error(err);
+    return json({ error: err.message }, 500);
+  }
+}
