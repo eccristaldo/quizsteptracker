@@ -113,13 +113,14 @@
   .rates{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
   .tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:7px;background:var(--line2);color:var(--ink2)}
   .tag.good{background:var(--green-soft);color:#047857}.tag.mid{background:var(--amber-soft);color:#b45309}.tag.bad{background:var(--red-soft);color:#b91c1c}
-  .frow{display:grid;grid-template-columns:30px 1fr 90px 220px;gap:14px;align-items:center;padding:13px 0;border-top:1px dashed var(--line)}
+  .frow{display:grid;grid-template-columns:30px 1fr 80px 120px 200px;gap:14px;align-items:center;padding:13px 0;border-top:1px dashed var(--line)}
   .frow.fhead{border-top:none;padding:0 0 8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--faint)}
   .frow.fhead .muted{text-transform:none;letter-spacing:0;font-weight:500}
   .frow.call .num{background:var(--green-soft);color:#047857}
   .fname b{color:var(--ink);font-weight:600}
   .fcount{text-align:right;font-weight:700;font-size:16px;letter-spacing:-.02em}
   .fhead .fcount{font-size:11px;letter-spacing:.05em}
+  .fcount small{display:block;font-size:11px;font-weight:500;color:var(--faint);letter-spacing:0}
   .fctr{display:flex;align-items:center;gap:10px;justify-content:flex-end}
   .fctr > b{font-size:16px;min-width:58px;text-align:right}
   .fctr b.good{color:#047857}.fctr b.mid{color:#b45309}.fctr b.bad{color:#b91c1c}
@@ -129,7 +130,7 @@
   .ans-list{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:12px;color:var(--muted)}
   .ans-list b{color:var(--ink2)}
   .muted{color:var(--faint)}
-  @media(max-width:640px){.frow{grid-template-columns:26px 1fr 60px 120px;gap:8px}}
+  @media(max-width:640px){.frow{grid-template-columns:26px 1fr 50px 70px 90px;gap:8px}.ctr-bar{display:none}}
 
   /* Script */
   .snippet{display:flex;gap:8px;align-items:stretch}
@@ -389,21 +390,30 @@ function rateClass(v) { return v >= 60 ? 'good' : v >= 30 ? 'mid' : 'bad'; }
 function funnelHTML(title, s, sub) {
   const head = `<div class="card-head"><h3>${esc(title)}</h3><span class="sub">${sub || ''}</span></div>`;
   if (!s.visitors) return `<div class="card funnel">${head}<div class="empty"><div class="ico">${ICON.chart}</div><b>Sin visitas en este periodo</b>Cuando llegue tráfico con el script puesto, el embudo aparece aquí.</div></div>`;
-  const rows = [{ name: 'Visitas', visitors: s.visitors, answers: [] }, ...s.stages, { name: 'Clic en llamar', visitors: s.calls, answers: [], call: true }];
-  // CTR de cada paso = personas en este paso ÷ personas en el paso anterior
+  // Cada fila es una pantalla: cuántos la vieron, cuántos hicieron clic para avanzar, y CTR = clics ÷ vieron
+  const st = s.stages;
+  const rows = [{ name: 'Visitas', seen: s.visitors, clicks: st.length ? st[0].visitors : s.calls, what: st.length ? 'empezaron el quiz' : 'clic en llamar', answers: [] }];
+  st.forEach((r, i) => {
+    const last = i === st.length - 1;
+    let clicks, what;
+    if (last) { clicks = s.calls; what = 'clic en llamar'; }
+    else if (r.answered) { clicks = r.answered; what = 'respondieron'; }
+    else { clicks = st[i + 1].visitors; what = 'avanzaron'; }
+    rows.push({ name: r.name, seen: r.visitors, clicks, what, answers: r.answers || [], call: last });
+  });
   const html = rows.map((r, i) => {
-    const prev = i ? rows[i - 1] : null;
-    const ctr = prev ? pct(r.visitors, prev.visitors) : null;
-    const totalAns = (r.answers || []).reduce((a, x) => a + x.visitors, 0);
+    const ctr = pct(r.clicks, r.seen);
+    const totalAns = r.answers.reduce((a, x) => a + x.visitors, 0);
     const answers = totalAns ? `<div class="ans-list">${r.answers.map((a) => `<span>${esc(a.label || '(sin texto)')} <b>${pctTxt(pct(a.visitors, totalAns))}</b></span>`).join('')}</div>` : '';
     return `<div class="frow ${r.call ? 'call' : ''}">
       <div class="num">${r.call ? ICON.phone : i + 1}</div>
       <div class="fname"><b>${esc(r.name)}</b>${answers}</div>
-      <div class="fcount">${fmt(r.visitors)}</div>
-      <div class="fctr">${ctr === null ? '<span class="muted">—</span>' : `<div class="ctr-bar"><i class="${rateClass(ctr)}" style="width:${Math.max(2, Math.min(100, ctr))}%"></i></div><b class="${rateClass(ctr)}">${pctTxt(ctr)}</b>`}</div>
+      <div class="fcount">${fmt(r.seen)}</div>
+      <div class="fcount">${fmt(r.clicks)}<small>${r.what}</small></div>
+      <div class="fctr"><div class="ctr-bar"><i class="${rateClass(ctr)}" style="width:${Math.max(2, Math.min(100, ctr))}%"></i></div><b class="${rateClass(ctr)}">${pctTxt(ctr)}</b></div>
     </div>`;
   }).join('');
-  const thead = `<div class="frow fhead"><div></div><div>Paso</div><div class="fcount">Personas</div><div class="fctr">CTR <span class="muted">(vs. paso anterior)</span></div></div>`;
+  const thead = `<div class="frow fhead"><div></div><div>Pantalla</div><div class="fcount">Vieron</div><div class="fcount">Hicieron clic</div><div class="fctr">CTR <span class="muted">(clic ÷ vieron)</span></div></div>`;
   return `<div class="card funnel">${head}${thead}${html}</div>`;
 }
 
