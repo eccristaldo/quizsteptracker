@@ -24,10 +24,14 @@ export async function onRequest({ request, env }) {
           COUNT(DISTINCT CASE WHEN type = 'view' THEN vid END) AS visitors,
           COUNT(DISTINCT CASE WHEN type = 'call' THEN vid END) AS calls
         FROM events WHERE ${where} GROUP BY lander, ${camp}`, params),
-      // Cada paso = personas que lo vieron o hicieron clic dentro de él (igual que /api/stats)
+      // Cada paso: visitors = personas que lo vieron o hicieron clic dentro de él (igual que /api/stats);
+      // clicked = personas que hicieron clic en algo de ese paso (una respuesta o el teléfono)
       all(env, `SELECT lander, ${camp} AS campaign, step,
-          COUNT(DISTINCT vid) AS visitors, SUM(t) AS sum_t, COUNT(t) AS n_t
-        FROM events WHERE ${where} AND type IN ('seen', 'click') AND step IS NOT NULL
+          COUNT(DISTINCT CASE WHEN type IN ('seen', 'click') THEN vid END) AS visitors,
+          COUNT(DISTINCT CASE WHEN type IN ('click', 'call') THEN vid END) AS clicked,
+          SUM(CASE WHEN type IN ('seen', 'click') THEN t END) AS sum_t,
+          COUNT(CASE WHEN type IN ('seen', 'click') THEN t END) AS n_t
+        FROM events WHERE ${where} AND type IN ('seen', 'click', 'call') AND step IS NOT NULL
         GROUP BY lander, ${camp}, step`, params),
     ]);
 
@@ -35,6 +39,7 @@ export async function onRequest({ request, env }) {
     // muestran los pasos en el mismo orden)
     const order = {};
     for (const s of steps) {
+      if (!+s.visitors) continue;
       const o = ((order[s.lander] ||= {})[s.step] ||= { sum: 0, n: 0 });
       o.sum += +s.sum_t || 0; o.n += +s.n_t || 0;
     }
@@ -56,10 +61,10 @@ export async function onRequest({ request, env }) {
           campaign: byCampaign ? t.campaign : null,
           visitors: +t.visitors || 0,
           calls: +t.calls || 0,
-          steps: (stepNames[t.lander] || []).map((name) => ({
-            name,
-            visitors: +(mine.find((s) => s.step === name)?.visitors) || 0,
-          })),
+          steps: (stepNames[t.lander] || []).map((name) => {
+            const m = mine.find((s) => s.step === name);
+            return { name, visitors: +m?.visitors || 0, clicked: +m?.clicked || 0 };
+          }),
         };
       });
 

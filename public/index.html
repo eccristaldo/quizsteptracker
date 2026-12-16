@@ -213,6 +213,7 @@
   .cmp thead .lname{justify-content:center;max-width:none}
   .cmp thead .tagpill{display:inline-block;margin-top:6px}
   .cmp .rowh b{display:block;color:var(--ink);font-size:13.5px}
+  .cmp td.rowh{white-space:normal}
   .cmp .rowh small{color:var(--faint);font-size:11.5px}
   .cmp tr.sec td{background:#fafbfd;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:8px 14px;text-align:left}
   .cmp .big{font-size:20px;font-weight:750;letter-spacing:-.02em;color:var(--ink)}
@@ -604,18 +605,23 @@ async function fetchReport() {
   return (await api('/report?' + p)).rows;
 }
 
-// Pasos de una lander por posición: Visitas → Pág 1 → Pág 2 → … → Clic en llamar.
-// Cada transición: { from, to, n, base } (n de base pasaron).
+// Pantallas de una lander por posición, con la misma definición de CTR que el embudo:
+// CTR = hicieron clic ÷ vieron la pantalla.
+//  - Visita: "clic" = empezaron el quiz (vieron el primer paso).
+//  - Pregunta: "clic" = personas que hicieron clic en esa pregunta (si no hay clics, las del paso siguiente).
+//  - Última pantalla: "clic" = clic en llamar.
 function repTransitions(r) {
-  const pts = [{ name: 'Visitas', n: r.visitors }, ...r.steps.map((s) => ({ name: s.name, n: s.visitors }))];
-  const steps = [];
-  for (let i = 1; i < pts.length; i++) steps.push({ from: pts[i - 1].name, to: pts[i].name, n: pts[i].n, base: pts[i - 1].n });
-  const last = pts[pts.length - 1];
-  const call = r.steps.length ? { from: last.name, to: 'Clic en llamar', n: r.calls, base: last.n } : null;
-  return { steps, call };
+  const st = r.steps;
+  const steps = [{ name: 'Visita', n: st.length ? st[0].visitors : r.calls, base: r.visitors }];
+  st.forEach((s, i) => {
+    const last = i === st.length - 1;
+    const n = last ? r.calls : (s.clicked || st[i + 1].visitors);
+    steps.push({ name: s.name, n: Math.min(n, s.visitors), base: s.visitors });
+  });
+  return { steps };
 }
 const trPct = (t) => (t && t.base ? t.n / t.base * 100 : null);
-const colTitle = (i) => i === 0 ? 'Visita → Pág 1' : `Pág ${i} → ${i + 1}`;
+const colTitle = (i) => i === 0 ? 'Visita CTR' : `Pág ${i} CTR`;
 // Mejor % entre varias transiciones (null si no hay al menos 2 con base suficiente)
 function bestOf(list) {
   const vals = list.filter((t) => t && t.base >= MIN_BASE).map(trPct);
@@ -625,16 +631,17 @@ function trCell(t, top, tag = 'td') {
   const v = trPct(t);
   if (v === null) return `<${tag}><span class="dash">—</span></${tag}>`;
   const win = top !== null && t.base >= MIN_BASE && v === top;
-  return `<${tag} class="${win ? 'win' : ''}" title="${esc(t.from)} → ${esc(t.to)}"><span class="pp ${rateClass(v)}">${pctTxt(v)}</span><span class="nn">${fmt(t.n)} de ${fmt(t.base)}</span><span class="sn">${esc(t.to)}</span></${tag}>`;
+  return `<${tag} class="${win ? 'win' : ''}" title="De ${fmt(t.base)} que vieron «${esc(t.name)}», ${fmt(t.n)} hicieron clic"><span class="pp ${rateClass(v)}">${pctTxt(v)}</span><span class="nn">${fmt(t.n)} de ${fmt(t.base)} hicieron clic</span><span class="sn">${esc(t.name)}</span></${tag}>`;
 }
 
 function repValue(r, key) {
   if (key === 'name') return (r.name + ' ' + (r.campaign || '')).toLowerCase();
   if (key === 'tag') return (r.tag || '~').toLowerCase();
   if (key === 'visitors') return r.visitors;
+  if (key === 'calls') return r.calls;
   if (key === 'conv') return r.visitors ? r.calls / r.visitors : -1;
   const tr = repTransitions(r);
-  const v = trPct(key === 'call' ? tr.call : tr.steps[+key.slice(1)]);
+  const v = trPct(tr.steps[+key.slice(1)]);
   return v === null ? -1 : v;
 }
 
@@ -676,8 +683,8 @@ function editModal(l) {
 
 function repCSV(rows, maxSteps) {
   const head = ['Lander', 'Etiqueta', ...(repBy ? ['Campaña'] : []), 'Visitas'];
-  for (let i = 0; i < maxSteps; i++) head.push(`${colTitle(i)} %`, `${colTitle(i)} personas`, `${colTitle(i)} pasos`);
-  head.push('Último paso → Clic en llamar %', 'Clic en llamar', 'Conversión (clic llamar / visitas)');
+  for (let i = 0; i < maxSteps; i++) head.push(`${colTitle(i)} (pantalla)`, `${colTitle(i)} vieron`, `${colTitle(i)} hicieron clic`, colTitle(i));
+  head.push('Clic en llamar', 'Conversión (clic llamar / visitas)');
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const P = (t) => { const v = trPct(t); return v === null ? '' : pctTxt(v); };
   const lines = [head.map(q).join(',')];
@@ -686,9 +693,9 @@ function repCSV(rows, maxSteps) {
     const row = [r.name, r.tag || '', ...(repBy ? [r.campaign] : []), r.visitors];
     for (let i = 0; i < maxSteps; i++) {
       const t = tr.steps[i];
-      if (t) row.push(P(t), `${t.n} de ${t.base}`, `${t.from} → ${t.to}`); else row.push('', '', '');
+      if (t) row.push(t.name, t.base, t.n, P(t)); else row.push('', '', '', '');
     }
-    row.push(P(tr.call), r.calls, r.visitors ? pctTxt(pct(r.calls, r.visitors)) : '');
+    row.push(r.calls, r.visitors ? pctTxt(pct(r.calls, r.visitors)) : '');
     lines.push(row.map(q).join(','));
   }
   const a = document.createElement('a');
@@ -712,7 +719,6 @@ async function loadReport() {
     const trs = new Map(rows.map((r) => [r, repTransitions(r)]));
     const maxSteps = Math.max(0, ...rows.map((r) => trs.get(r).steps.length));
     const bestStep = Array.from({ length: maxSteps }, (_, i) => bestOf(rows.map((r) => trs.get(r).steps[i])));
-    const bestCall = bestOf(rows.map((r) => trs.get(r).call));
 
     const th = (key, label, title) => `<th data-k="${key}" class="${k === key ? 'sorted' : ''}${key === 'tag' || key === 'name' ? ' tl' : ''}" title="${esc(title || 'Ordenar')}">${esc(label)}<span class="arr">${k === key ? (d < 0 ? '↓' : '↑') : ''}</span></th>`;
     const dash = '<span class="dash">—</span>';
@@ -726,8 +732,8 @@ async function loadReport() {
         <td class="tl"><button class="tagpill ${r.tag ? '' : 'empty'}" data-slug="${esc(r.slug)}" title="Cambiar nombre y etiqueta">${r.tag ? esc(r.tag) : '+ etiqueta'}</button></td>
         <td><span class="n">${fmt(r.visitors)}</span></td>
         ${Array.from({ length: maxSteps }, (_, i) => trCell(tr.steps[i], bestStep[i])).join('')}
-        ${tr.call ? trCell(tr.call, bestCall) : `<td>${r.calls ? `<span class="n">${fmt(r.calls)}</span>` : dash}</td>`}
-        <td>${r.visitors ? `<span class="conv">${pctTxt(pct(r.calls, r.visitors))}</span><span class="nn">${fmt(r.calls)} clics</span>` : dash}</td>
+        <td><span class="n">${fmt(r.calls)}</span></td>
+        <td>${r.visitors ? `<span class="conv">${pctTxt(pct(r.calls, r.visitors))}</span>` : dash}</td>
       </tr>`;
     }).join('') : `<tr><td colspan="${cols}"><div class="empty"><div class="ico">${ICON.chart}</div><b>Sin datos en este periodo</b>Prueba con otro rango de fechas o con otra etiqueta.</div></td></tr>`;
 
@@ -742,9 +748,9 @@ async function loadReport() {
           <button class="btn ghost icon" id="refresh" title="Actualizar">${ICON.refresh}</button>
         </div>
       </div>
-      <p class="rep-help">Cada columna es <b>el % de personas que pasó de una página del quiz a la siguiente</b> (1→2, 2→3…), aunque las landers tengan distinta cantidad de preguntas. <span class="win-key">★ Verde</span> = la mejor de esa columna. Marca hasta <b>3 landers</b> para compararlas lado a lado.</p>
+      <p class="rep-help"><b>CTR de cada pantalla</b> = de las personas que la vieron, el % que hizo clic (Visita: empezó el quiz · Pregunta: respondió · Pantalla final: clic en llamar). Se compara por posición (página 1, 2, 3…), aunque las landers tengan distinta cantidad de preguntas. <span class="win-key">★ Verde</span> = la mejor de esa columna. Marca hasta <b>3 landers</b> para compararlas lado a lado.</p>
       <div class="rep-wrap"><table class="rep">
-        <thead><tr><th class="ck"></th>${th('name', 'Lander')}${th('tag', 'Etiqueta')}${th('visitors', 'Visitas', 'Visitantes únicos')}${Array.from({ length: maxSteps }, (_, i) => th('t' + i, colTitle(i), '% que pasó de esta página a la siguiente')).join('')}${th('call', 'Último paso → Llamar', '% del último paso que hizo clic en llamar')}${th('conv', 'Conversión', 'Clic en llamar ÷ visitas')}</tr></thead>
+        <thead><tr><th class="ck"></th>${th('name', 'Lander')}${th('tag', 'Etiqueta')}${th('visitors', 'Visitas', 'Visitantes únicos')}${Array.from({ length: maxSteps }, (_, i) => th('t' + i, colTitle(i), 'De los que vieron esta página, % que hizo clic en una respuesta (o en llamar)')).join('')}${th('calls', 'Clic en llamar', 'Personas únicas que tocaron el teléfono')}${th('conv', 'Conversión', 'Clic en llamar ÷ visitas')}</tr></thead>
         <tbody>${body}</tbody>
       </table></div>
       ${compareKeys.length ? `<div class="cmp-bar"><span><b>${compareKeys.length}</b> de 3 elegidas para comparar</span><span style="display:flex;gap:8px"><button class="btn ghost" id="cmpClear">Limpiar</button><button class="btn" id="cmpGo" ${compareKeys.length < 2 ? 'disabled title="Elige al menos 2"' : ''}>Comparar ${compareKeys.length}</button></span></div>` : ''}`;
@@ -802,9 +808,8 @@ async function loadCompare() {
     const stepRows = Array.from({ length: maxSteps }, (_, i) => {
       const list = trs.map((t) => t.steps[i]);
       const top = bestOf(list);
-      return `<tr><td class="rowh"><b>${colTitle(i)}</b><small>% que pasó a la siguiente</small></td>${list.map((t) => trCell(t, top)).join('')}</tr>`;
+      return `<tr><td class="rowh"><b>${colTitle(i)}</b><small>% de los que la vieron que hizo clic</small></td>${list.map((t) => trCell(t, top)).join('')}</tr>`;
     }).join('');
-    const calls = trs.map((t) => t.call);
 
     main.innerHTML = `
       <div class="title-row">
@@ -823,10 +828,9 @@ async function loadCompare() {
           ${plainRow('Conversión', 'clic en llamar ÷ visitas', rows.map((r) => r.visitors >= MIN_BASE ? pct(r.calls, r.visitors) : null), pctTxt, true)}
           <tr class="sec"><td colspan="${n + 1}">CTR de cada paso</td></tr>
           ${stepRows}
-          <tr><td class="rowh"><b>Último paso → Llamar</b><small>% que tocó el teléfono</small></td>${calls.map((t) => trCell(t, bestOf(calls))).join('')}</tr>
         </tbody>
       </table></div>
-      <p class="rep-help" style="margin-top:12px"><span class="win-key">★ Verde</span> = la mejor en esa fila (con al menos ${MIN_BASE} personas en el paso). Debajo de cada % va cuántas pasaron y el nombre del paso.</p>`;
+      <p class="rep-help" style="margin-top:12px"><span class="win-key">★ Verde</span> = la mejor en esa fila (con al menos ${MIN_BASE} personas en el paso). Debajo de cada %: cuántas hicieron clic de cuántas vieron la página, y su nombre.</p>`;
 
     $('back').onclick = showReport;
     main.querySelectorAll('#cmpRange button').forEach((b) => b.onclick = () => { range = b.dataset.r; loadCompare(); });
