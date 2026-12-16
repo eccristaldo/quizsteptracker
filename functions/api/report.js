@@ -19,7 +19,7 @@ export async function onRequest({ request, env }) {
 
   try {
     const [landers, totals, steps] = await Promise.all([
-      all(env, `SELECT slug, name, created_at FROM landers ORDER BY created_at DESC`),
+      all(env, `SELECT slug, name, created_at, tag FROM landers ORDER BY created_at DESC`),
       all(env, `SELECT lander, ${camp} AS campaign,
           COUNT(DISTINCT CASE WHEN type = 'view' THEN vid END) AS visitors,
           COUNT(DISTINCT CASE WHEN type = 'call' THEN vid END) AS calls
@@ -44,6 +44,7 @@ export async function onRequest({ request, env }) {
     }
 
     const names = Object.fromEntries(landers.map((l) => [l.slug, l.name]));
+    const tags = Object.fromEntries(landers.map((l) => [l.slug, l.tag || null]));
     const rows = totals
       .filter((t) => names[t.lander] !== undefined)
       .map((t) => {
@@ -51,6 +52,7 @@ export async function onRequest({ request, env }) {
         return {
           slug: t.lander,
           name: names[t.lander],
+          tag: tags[t.lander],
           campaign: byCampaign ? t.campaign : null,
           visitors: +t.visitors || 0,
           calls: +t.calls || 0,
@@ -64,7 +66,7 @@ export async function onRequest({ request, env }) {
     // Landers sin datos en el periodo también aparecen (en cero), salvo en el desglose por campaña
     if (!byCampaign) {
       for (const l of landers) {
-        if (!rows.some((r) => r.slug === l.slug)) rows.push({ slug: l.slug, name: l.name, campaign: null, visitors: 0, calls: 0, steps: [] });
+        if (!rows.some((r) => r.slug === l.slug)) rows.push({ slug: l.slug, name: l.name, tag: l.tag || null, campaign: null, visitors: 0, calls: 0, steps: [] });
       }
     }
 

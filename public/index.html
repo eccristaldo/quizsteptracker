@@ -196,6 +196,20 @@
   .rep .conv{font-weight:700;font-size:14.5px}
   .rep tfoot td{background:#fafbfd;font-weight:700;border-top:1px solid var(--line);border-bottom:none}
   .rep tfoot td:first-child{background:#fafbfd}
+  .rep-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:-6px 0 12px}
+  .tag-filter{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .tag-filter span{color:var(--muted);font-size:12.5px;font-weight:600;margin-right:2px}
+  .tagpill{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .12s}
+  .tagpill:hover{border-color:var(--brand);color:var(--brand-ink)}
+  .tagpill.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .tagpill.empty{color:var(--faint);border-style:dashed}
+  .tagpill.empty.on{color:#fff;border-style:solid}
+  .tag-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .switch{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 12px}
+  .switch input{accent-color:var(--brand);width:15px;height:15px;margin:0}
+  .rep td.tl,.rep th.tl{text-align:left}
+  .rep td.det{background:#fcfcff}
+  .id-pill + .tagpill{margin:7px 0 0 6px;vertical-align:top}
 
   @media(max-width:1100px){.kpis{grid-template-columns:1fr 1fr}.funnels.two{grid-template-columns:1fr}}
   @media(max-width:860px){
@@ -477,7 +491,7 @@ async function load() {
     const conv = pct(s.calls, s.visitors);
     main.innerHTML = `
       <div class="title-row">
-        <div><h2>${esc(l.name)}</h2><div class="id-pill"><span class="live"></span>ID: ${esc(l.slug)}</div></div>
+        <div><h2>${esc(l.name)}</h2><div class="id-pill"><span class="live"></span>ID: ${esc(l.slug)}</div><button class="tagpill ${l.tag ? '' : 'empty'}" id="tagBtn" title="Tipo de lander (para compararla en el reporte)">${l.tag ? esc(l.tag) : '+ tipo'}</button></div>
         <div class="filters">
           <div class="seg">${ranges.map(([k, t]) => `<button data-r="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join('')}</div>
           <select id="camp" class="input"><option value="">Todas las campañas</option>${s.campaigns.map((c) => `<option ${c === campaign ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
@@ -520,6 +534,7 @@ async function load() {
     $('cmp').onchange = (e) => { compareTo = e.target.value; load(); };
     $('refresh').onclick = async () => { landers = await api('/landers'); renderList(); await load(); toast('Actualizado'); };
     $('copy').onclick = () => { navigator.clipboard.writeText(snippet); $('copy').innerHTML = ICON.check + '¡Copiado!'; setTimeout(() => { if ($('copy')) $('copy').innerHTML = ICON.copy + 'Copiar'; }, 1500); };
+    $('tagBtn').onclick = async () => { if (await tagModal(l.slug, l.name, l.tag)) load(); };
     $('clear').onclick = () => deleteData(l);
     $('del').onclick = () => deleteLander(l);
   } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
@@ -534,43 +549,90 @@ function showReport() {
 }
 $('navReport').onclick = showReport;
 
-let repRows = [];
+let repRows = [], repTag = '', repDetail = false;
+const NO_TAG = '(sin tipo)';
+
+// Números comunes a todas las landers, sin importar sus preguntas
+function repSummary(r) {
+  const s = r.steps;
+  return { start: s.length ? s[0].visitors : null, end: s.length ? s[s.length - 1].visitors : null };
+}
+
 // Valor por el que se ordena cada columna
 function repValue(r, key) {
   if (key === 'name') return (r.name + ' ' + (r.campaign || '')).toLowerCase();
+  if (key === 'tag') return (r.tag || '~').toLowerCase();
   if (key === 'visitors') return r.visitors;
   if (key === 'calls') return r.calls;
   if (key === 'conv') return r.visitors ? r.calls / r.visitors : -1;
+  if (key === 'start' || key === 'end') { const v = repSummary(r)[key]; return v === null ? -1 : v; }
   if (key.startsWith('s')) { const st = r.steps[+key.slice(1)]; return st ? st.visitors : -1; }
   return 0;
 }
 
-// Celda de paso: personas que llegaron + % que siguió desde el paso anterior
-function repCell(n, prev, sub) {
-  const p = pct(n, prev);
-  return `<span class="n">${fmt(n)}</span>${sub ? `<span class="sn" title="${esc(sub)}">${esc(sub)}</span>` : ''}${prev ? `<span class="p ${rateClass(p)}">${pctTxt(p)}</span>` : ''}`;
+// Celda: número grande + (opcional) nombre del paso + % en color
+function repCell(n, base, sub, what) {
+  const p = pct(n, base);
+  return `<span class="n">${fmt(n)}</span>${sub ? `<span class="sn" title="${esc(sub)}">${esc(sub)}</span>` : ''}${base ? `<span class="p ${rateClass(p)}" title="${esc(what || '')}">${pctTxt(p)}</span>` : ''}`;
 }
 
-function repCSV(maxSteps) {
-  const head = ['Lander', ...(repBy ? ['Campaña'] : []), 'Visitas'];
-  for (let i = 0; i < maxSteps; i++) head.push(`Paso ${i + 1}`, `Paso ${i + 1} (nombre)`, `Paso ${i + 1} % siguió`);
-  head.push('Clic en llamar', 'Clic en llamar % siguió', 'Conversión (clic llamar / visitas)');
+// Ventana para poner o cambiar el tipo de una lander
+function tagModal(slug, name, tag) {
+  return new Promise((resolve) => {
+    const known = [...new Set(landers.map((l) => l.tag).filter(Boolean))].sort();
+    const ov = document.createElement('div');
+    ov.className = 'overlay';
+    ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+      <h3>Tipo de lander</h3>
+      <p>Agrupa las landers que se pueden comparar entre sí (por ejemplo, las que tienen las mismas preguntas): <b>${esc(name)}</b></p>
+      <input class="input" id="tagIn" list="tagList" maxlength="40" placeholder="Ej: Medicare 3 preguntas" value="${esc(tag || '')}" autocomplete="off">
+      <datalist id="tagList">${known.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
+      ${known.length ? `<div class="tag-pick">${known.map((t) => `<button class="tagpill" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
+      <div class="actions">${tag ? '<button class="btn ghost" data-a="clear" style="margin-right:auto">Quitar tipo</button>' : ''}<button class="btn ghost" data-a="no">Cancelar</button><button class="btn" data-a="ok">Guardar</button></div>
+    </div>`;
+    document.body.appendChild(ov);
+    const inp = ov.querySelector('#tagIn');
+    const close = (v) => { ov.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const save = async (value) => {
+      try {
+        await api('/landers?slug=' + encodeURIComponent(slug), { method: 'PATCH', body: JSON.stringify({ tag: value }) });
+        landers = await api('/landers'); renderList(); close(true); toast('Tipo guardado');
+      } catch (e) { if (e.message !== '401') toast(e.message, true); }
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(false); if (e.key === 'Enter') save(inp.value); };
+    document.addEventListener('keydown', onKey);
+    ov.onclick = (e) => { if (e.target === ov) close(false); };
+    ov.querySelector('[data-a=no]').onclick = () => close(false);
+    ov.querySelector('[data-a=ok]').onclick = () => save(inp.value);
+    const clr = ov.querySelector('[data-a=clear]'); if (clr) clr.onclick = () => save('');
+    ov.querySelectorAll('.tag-pick .tagpill').forEach((b) => b.onclick = () => { inp.value = b.dataset.t; inp.focus(); });
+    inp.focus(); inp.select();
+  });
+}
+
+function repCSV(rows, maxSteps, stepTitle) {
+  const head = ['Lander', 'Tipo', ...(repBy ? ['Campaña'] : []), 'Visitas', 'Empezó el quiz', '% empezó (de visitas)', 'Terminó el quiz', '% terminó (de los que empezaron)'];
+  if (repDetail) for (let i = 0; i < maxSteps; i++) head.push(stepTitle(i), `${stepTitle(i)} (nombre)`, `${stepTitle(i)} % siguió`);
+  head.push('Clic en llamar', '% clic (de los que terminaron)', 'Conversión (clic llamar / visitas)');
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const P = (a, b) => b ? pctTxt(pct(a, b)) : '';
   const lines = [head.map(q).join(',')];
-  for (const r of repRows) {
-    const row = [r.name, ...(repBy ? [r.campaign] : []), r.visitors];
-    let prev = r.visitors;
-    for (let i = 0; i < maxSteps; i++) {
-      const st = r.steps[i];
-      if (st) { row.push(st.visitors, st.name, prev ? pctTxt(pct(st.visitors, prev)) : ''); prev = st.visitors; }
-      else row.push('', '', '');
+  for (const r of rows) {
+    const { start, end } = repSummary(r);
+    const row = [r.name, r.tag || '', ...(repBy ? [r.campaign] : []), r.visitors, start ?? '', start === null ? '' : P(start, r.visitors), end ?? '', end === null ? '' : P(end, start)];
+    if (repDetail) {
+      let prev = r.visitors;
+      for (let i = 0; i < maxSteps; i++) {
+        const st = r.steps[i];
+        if (st) { row.push(st.visitors, st.name, P(st.visitors, prev)); prev = st.visitors; } else row.push('', '', '');
+      }
     }
-    row.push(r.calls, prev ? pctTxt(pct(r.calls, prev)) : '', r.visitors ? pctTxt(pct(r.calls, r.visitors)) : '');
+    row.push(r.calls, end === null ? '' : P(r.calls, end), P(r.calls, r.visitors));
     lines.push(row.map(q).join(','));
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
-  a.download = `reporte-landers-${range}.csv`; a.click();
+  a.download = `reporte-landers-${range}${repTag ? '-' + repTag.replace(/\W+/g, '-') : ''}.csv`; a.click();
 }
 
 async function loadReport() {
@@ -581,35 +643,52 @@ async function loadReport() {
     if (from) p.set('from', from.toISOString());
     if (to) p.set('to', to.toISOString());
     if (repBy) p.set('by', repBy);
-    const { rows } = await api('/report?' + p);
+    const { rows: all } = await api('/report?' + p);
     if (view !== 'report') return;
-    repRows = rows;
+    repRows = all;
+
+    // Filtro por tipo de lander
+    const tagsInUse = [...new Set(all.map((r) => r.tag || NO_TAG))].sort((a, b) => (a === NO_TAG) - (b === NO_TAG) || a.localeCompare(b));
+    if (repTag && !tagsInUse.includes(repTag)) repTag = '';
+    if (!repTag) repDetail = false;
+    const rows = repTag ? all.filter((r) => (r.tag || NO_TAG) === repTag) : all.slice();
+
     const k = repSort.key, d = repSort.dir;
     rows.sort((a, b) => { const x = repValue(a, k), y = repValue(b, k); return (x < y ? -1 : x > y ? 1 : 0) * d || b.visitors - a.visitors; });
 
+    // Detalle por pregunta: si todas las landers del tipo tienen los mismos pasos, la columna lleva el nombre de la pregunta
+    const maxSteps = repDetail ? Math.max(0, ...rows.map((r) => r.steps.length)) : 0;
+    const withSteps = rows.filter((r) => r.steps.length);
+    const sameSteps = withSteps.length > 0 && withSteps.every((r) => r.steps.map((s) => s.name).join('|') === withSteps[0].steps.map((s) => s.name).join('|'));
+    const stepTitle = (i) => sameSteps && withSteps[0].steps[i] ? withSteps[0].steps[i].name : `Paso ${i + 1}`;
+
     const ranges = [['today','Hoy'],['yesterday','Ayer'],['7d','7 días'],['30d','30 días'],['all','Todo']];
-    const maxSteps = Math.max(0, ...rows.map((r) => r.steps.length));
-    const th = (key, label, title) => `<th data-k="${key}" class="${k === key ? 'sorted' : ''}" title="${esc(title || 'Ordenar')}">${label}<span class="arr">${k === key ? (d < 0 ? '↓' : '↑') : ''}</span></th>`;
-    const tot = rows.reduce((a, r) => ({ v: a.v + r.visitors, c: a.c + r.calls }), { v: 0, c: 0 });
+    const th = (key, label, title) => `<th data-k="${key}" class="${k === key ? 'sorted' : ''}${key === 'tag' ? ' tl' : ''}" title="${esc(title || 'Ordenar')}">${esc(label)}<span class="arr">${k === key ? (d < 0 ? '↓' : '↑') : ''}</span></th>`;
+    const tot = rows.reduce((a, r) => { const s = repSummary(r); return { v: a.v + r.visitors, c: a.c + r.calls, s: a.s + (s.start || 0), e: a.e + (s.end || 0) }; }, { v: 0, c: 0, s: 0, e: 0 });
+    const dash = '<span class="dash">—</span>';
+    const cols = (repDetail ? 5 : 7) + maxSteps;
 
     const body = rows.length ? rows.map((r) => {
+      const { start, end } = repSummary(r);
+      const steps = [];
       let prev = r.visitors;
-      const cells = [];
       for (let i = 0; i < maxSteps; i++) {
         const st = r.steps[i];
-        if (!st) { cells.push('<td><span class="dash">—</span></td>'); continue; }
-        cells.push(`<td>${repCell(st.visitors, prev, st.name)}</td>`);
+        if (!st) { steps.push(`<td class="det">${dash}</td>`); continue; }
+        steps.push(`<td class="det">${repCell(st.visitors, prev, sameSteps ? '' : st.name, '% que siguió desde el paso anterior')}</td>`);
         prev = st.visitors;
       }
-      const conv = pct(r.calls, r.visitors);
       return `<tr>
         <td><div class="lname" data-slug="${esc(r.slug)}" title="Abrir el embudo de ${esc(r.name)}"><div class="avatar" style="background:${colorFor(r.slug)}">${esc(initials(r.name))}</div><span>${esc(r.name)}</span></div>${repBy ? `<span class="camp" title="${esc(r.campaign)}">${esc(r.campaign)}</span>` : ''}</td>
+        <td class="tl"><button class="tagpill ${r.tag ? '' : 'empty'}" data-slug="${esc(r.slug)}" title="Cambiar tipo">${r.tag ? esc(r.tag) : '+ tipo'}</button></td>
         <td><span class="n">${fmt(r.visitors)}</span></td>
-        ${cells.join('')}
-        <td>${repCell(r.calls, r.visitors ? prev : 0)}</td>
-        <td>${r.visitors ? `<span class="conv">${pctTxt(conv)}</span>` : '<span class="dash">—</span>'}</td>
+        ${repDetail ? '' : `<td>${start === null ? dash : repCell(start, r.visitors, '', '% de las visitas que empezó el quiz')}</td>`}
+        ${steps.join('')}
+        ${repDetail ? '' : `<td>${end === null ? dash : repCell(end, start, '', '% de los que empezaron que terminó el quiz')}</td>`}
+        <td>${repCell(r.calls, end || 0, '', '% de los que terminaron que hizo clic en llamar')}</td>
+        <td>${r.visitors ? `<span class="conv">${pctTxt(pct(r.calls, r.visitors))}</span>` : dash}</td>
       </tr>`;
-    }).join('') : `<tr><td colspan="${4 + maxSteps}"><div class="empty"><div class="ico">${ICON.chart}</div><b>Sin datos en este periodo</b>Prueba con otro rango de fechas.</div></td></tr>`;
+    }).join('') : `<tr><td colspan="${cols}"><div class="empty"><div class="ico">${ICON.chart}</div><b>Sin datos en este periodo</b>Prueba con otro rango de fechas.</div></td></tr>`;
 
     main.innerHTML = `
       <div class="title-row">
@@ -621,22 +700,32 @@ async function loadReport() {
           <button class="btn ghost icon" id="refresh" title="Actualizar">${ICON.refresh}</button>
         </div>
       </div>
-      <p class="rep-help">Cada paso muestra <b>cuántas personas llegaron</b> y, abajo, <b>qué % de las del paso anterior siguió</b>. Haz clic en una columna para ordenar, o en una lander para ver su embudo.</p>
+      <div class="rep-bar">
+        <div class="tag-filter"><span>Tipo:</span><button class="tagpill ${repTag ? '' : 'on'}" data-t="">Todas</button>${tagsInUse.map((t) => `<button class="tagpill ${repTag === t ? 'on' : ''} ${t === NO_TAG ? 'empty' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        ${repTag ? `<label class="switch"><input type="checkbox" id="repDetail" ${repDetail ? 'checked' : ''}> Ver cada pregunta</label>` : ''}
+      </div>
+      <p class="rep-help">${repDetail ? 'Cada columna es una pregunta: personas que llegaron y, abajo, el % de las del paso anterior que siguió.' : `<b>Empezó</b> = llegó al primer paso del quiz · <b>Terminó</b> = llegó al último paso (normalmente la pantalla de llamada). El % de color compara con la columna de la izquierda.${repTag ? '' : ' Para comparar pregunta por pregunta, elige un tipo de lander.'}`}</p>
       <div class="rep-wrap"><table class="rep">
-        <thead><tr>${th('name', 'Lander')}${th('visitors', 'Visitas', 'Visitantes únicos')}${Array.from({ length: maxSteps }, (_, i) => th('s' + i, `Paso ${i + 1}`, 'Personas que llegaron a este paso')).join('')}${th('calls', 'Clic en llamar', 'Personas únicas que tocaron el teléfono')}${th('conv', 'Conversión', 'Clic en llamar ÷ visitas')}</tr></thead>
+        <thead><tr>${th('name', 'Lander')}${th('tag', 'Tipo')}${th('visitors', 'Visitas', 'Visitantes únicos')}${repDetail ? '' : th('start', 'Empezó el quiz', 'Personas que llegaron al primer paso')}${Array.from({ length: maxSteps }, (_, i) => th('s' + i, stepTitle(i), 'Personas que llegaron a este paso')).join('')}${repDetail ? '' : th('end', 'Terminó el quiz', 'Personas que llegaron al último paso')}${th('calls', 'Clic en llamar', 'Personas únicas que tocaron el teléfono')}${th('conv', 'Conversión', 'Clic en llamar ÷ visitas')}</tr></thead>
         <tbody>${body}</tbody>
-        ${rows.length > 1 ? `<tfoot><tr><td>Total</td><td>${fmt(tot.v)}</td>${'<td></td>'.repeat(maxSteps)}<td>${fmt(tot.c)}</td><td>${tot.v ? pctTxt(pct(tot.c, tot.v)) : '—'}</td></tr></tfoot>` : ''}
+        ${rows.length > 1 ? `<tfoot><tr><td>Total</td><td></td><td>${fmt(tot.v)}</td>${repDetail ? '' : `<td>${fmt(tot.s)}${tot.v ? `<span class="p ${rateClass(pct(tot.s, tot.v))}">${pctTxt(pct(tot.s, tot.v))}</span>` : ''}</td>`}${'<td></td>'.repeat(maxSteps)}${repDetail ? '' : `<td>${fmt(tot.e)}${tot.s ? `<span class="p ${rateClass(pct(tot.e, tot.s))}">${pctTxt(pct(tot.e, tot.s))}</span>` : ''}</td>`}<td>${fmt(tot.c)}${tot.e ? `<span class="p ${rateClass(pct(tot.c, tot.e))}">${pctTxt(pct(tot.c, tot.e))}</span>` : ''}</td><td>${tot.v ? pctTxt(pct(tot.c, tot.v)) : '—'}</td></tr></tfoot>` : ''}
       </table></div>`;
 
     main.querySelectorAll('#repRange button').forEach((b) => b.onclick = () => { range = b.dataset.r; loadReport(); });
     main.querySelectorAll('#repBy button').forEach((b) => b.onclick = () => { repBy = b.dataset.b; loadReport(); });
+    main.querySelectorAll('.tag-filter .tagpill').forEach((b) => b.onclick = () => { repTag = b.dataset.t; loadReport(); });
+    if ($('repDetail')) $('repDetail').onchange = (e) => { repDetail = e.target.checked; loadReport(); };
     main.querySelectorAll('.rep th').forEach((h) => h.onclick = () => {
       const key = h.dataset.k;
-      repSort = { key, dir: repSort.key === key ? -repSort.dir : (key === 'name' ? 1 : -1) };
+      repSort = { key, dir: repSort.key === key ? -repSort.dir : (key === 'name' || key === 'tag' ? 1 : -1) };
       loadReport();
     });
     main.querySelectorAll('.lname').forEach((el) => el.onclick = () => select(el.dataset.slug));
-    $('repCsv').onclick = () => repCSV(maxSteps);
+    main.querySelectorAll('td .tagpill').forEach((b) => b.onclick = async () => {
+      const r = rows.find((x) => x.slug === b.dataset.slug);
+      if (await tagModal(r.slug, r.name, r.tag)) loadReport();
+    });
+    $('repCsv').onclick = () => repCSV(rows, maxSteps, stepTitle);
     $('refresh').onclick = async () => { landers = await api('/landers'); renderList(); await loadReport(); toast('Actualizado'); };
   } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
 }
