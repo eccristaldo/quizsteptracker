@@ -16,14 +16,14 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 - `public/t.js`: script que se pega en cada lander. Manda eventos con sendBeacon (text/plain, sin preflight).
 - `public/_headers`: cache y CORS de t.js.
 - `functions/api/collect.js`: POST público que recibe eventos (filtra bots).
-- `functions/api/landers.js`: GET/POST/PATCH/DELETE de landers (requiere contraseña). `PATCH ?slug=X {tag}` cambia el tipo de lander. `DELETE ?slug=X&only=data` borra solo los eventos y deja la lander; sin `only` borra la lander completa.
+- `functions/api/landers.js`: GET/POST/PATCH/DELETE de landers (requiere contraseña). `PATCH ?slug=X {name, tag}` cambia el nombre y/o la etiqueta (el slug no cambia). `DELETE ?slug=X&only=data` borra solo los eventos y deja la lander; sin `only` borra la lander completa.
 - `functions/api/stats.js`: embudo de una lander (requiere contraseña).
 - `functions/api/report.js`: reporte de todas las landers, una fila por lander o por lander+campaña (`?by=campaign`).
 - `lib/db.js`: acceso a D1; crea las tablas solo si no existen.
 - `lib/http.js`: helpers de respuesta y auth.
 
 ## Modelo de datos (SQLite / D1)
-- `landers(slug PK, name, created_at, tag)` (tag = tipo de lander, agregado con ALTER TABLE)
+- `landers(slug PK, name, created_at, tag)` (tag = etiqueta para agrupar, agregada con ALTER TABLE)
 - `events(id, lander, vid, pv, type, step, label, t, campaign, qs, ts)`
   - type: `view` | `seen` (paso visto en pantalla) | `click` | `call` (clic en link tel:)
   - vid = visitante (localStorage), pv = pageview, t = ms desde que cargó la página

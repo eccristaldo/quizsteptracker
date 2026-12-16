@@ -1,4 +1,4 @@
-// Lista, crea, edita (PATCH ?slug=X {tag}) y borra landers (DELETE ?only=data borra solo los eventos)
+// Lista, crea, edita (PATCH ?slug=X {name, tag}) y borra landers (DELETE ?only=data borra solo los eventos)
 import { all, batch } from '../../lib/db.js';
 import { json, readBody, checkAuth } from '../../lib/http.js';
 
@@ -33,12 +33,23 @@ export async function onRequest({ request, env }) {
       return json({ slug, name }, 201);
     }
     if (request.method === 'PATCH') {
+      // Cambia nombre y/o etiqueta. El slug (y el script de la lander) no cambia.
       const slug = new URL(request.url).searchParams.get('slug');
       if (!slug) return json({ error: 'Falta slug' }, 400);
-      const b = await readBody(request);
-      const tag = String(b?.tag ?? '').trim().slice(0, 40) || null;
-      await batch(env, [[`UPDATE landers SET tag = ?1 WHERE slug = ?2`, [tag, slug]]]);
-      return json({ slug, tag });
+      const b = (await readBody(request)) || {};
+      const sets = [], params = [];
+      if ('name' in b) {
+        const name = String(b.name ?? '').trim().slice(0, 80);
+        if (!name) return json({ error: 'El nombre no puede quedar vacío' }, 400);
+        params.push(name); sets.push(`name = ?${params.length}`);
+      }
+      if ('tag' in b) {
+        params.push(String(b.tag ?? '').trim().slice(0, 40) || null); sets.push(`tag = ?${params.length}`);
+      }
+      if (!sets.length) return json({ error: 'Nada para cambiar' }, 400);
+      params.push(slug);
+      await batch(env, [[`UPDATE landers SET ${sets.join(', ')} WHERE slug = ?${params.length}`, params]]);
+      return json({ slug });
     }
     if (request.method === 'DELETE') {
       const sp = new URL(request.url).searchParams;
