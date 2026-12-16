@@ -113,9 +113,21 @@
   .rates{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
   .tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:7px;background:var(--line2);color:var(--ink2)}
   .tag.good{background:var(--green-soft);color:#047857}.tag.mid{background:var(--amber-soft);color:#b45309}.tag.bad{background:var(--red-soft);color:#b91c1c}
-  .answers{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-  .chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--ink2)}
-  .chip b{color:var(--ink);font-weight:700}
+  .legend{font-size:12.5px;color:var(--muted);background:var(--line2);border-radius:9px;padding:8px 11px;margin:0 0 10px}
+  .legend b{color:var(--ink2)}
+  .step-num .unit{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0}
+  .step-num small{color:var(--ink2)!important;background:var(--line2);padding:2px 7px;border-radius:6px}
+  .note{margin-top:9px;font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .note b{color:var(--ink)}
+  .note .muted{color:var(--faint)}
+  .answers{margin-top:10px;background:#fafbfd;border:1px solid var(--line);border-radius:10px;padding:9px 12px;display:grid;gap:6px;max-width:520px}
+  .answers-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--faint)}
+  .ans{display:grid;grid-template-columns:minmax(70px,160px) 1fr auto;gap:10px;align-items:center;font-size:12.5px;color:var(--ink2)}
+  .ans-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ans-bar{height:6px;background:var(--line2);border-radius:999px;overflow:hidden}
+  .ans-bar i{display:block;height:100%;background:var(--brand);opacity:.55;border-radius:999px}
+  .ans-num{text-align:right;min-width:78px}
+  .ans-num b{color:var(--ink)}
 
   /* Script */
   .snippet{display:flex;gap:8px;align-items:stretch}
@@ -376,20 +388,38 @@ function funnelHTML(title, s, sub) {
   const head = `<div class="card-head"><h3>${esc(title)}</h3><span class="sub">${sub || ''}</span></div>`;
   if (!s.visitors) return `<div class="card funnel">${head}<div class="empty"><div class="ico">${ICON.chart}</div><b>Sin visitas en este periodo</b>Cuando llegue tráfico con el script puesto, el embudo aparece aquí.</div></div>`;
   const rows = [{ name: 'Visitas', visitors: s.visitors, answers: [] }, ...s.stages, { name: 'Clic en llamar', visitors: s.calls, answers: [], call: true }];
+  const legend = `<div class="legend">El <b>%</b> de la derecha es siempre sobre las <b>${fmt(s.visitors)} visitas</b> de la página.</div>`;
   const html = rows.map((r, i) => {
-    const prev = i ? rows[i - 1].visitors : r.visitors;
-    const fromPrev = pct(r.visitors, prev), fromTotal = pct(r.visitors, s.visitors);
+    const prev = i ? rows[i - 1] : null;
+    const ofVisits = pct(r.visitors, s.visitors);
+    const totalAns = (r.answers || []).reduce((a, x) => a + x.visitors, 0);
+    const answered = r.answered || 0;
+    // Una sola frase en lenguaje simple debajo de cada paso
+    let note = '';
+    if (!i) note = '';
+    else if (answered) {
+      const rate = pct(answered, r.visitors);
+      note = `<div class="note"><span class="tag ${rateClass(rate)}">${pctTxt(rate)}</span> <b>${fmt(answered)}</b> de las ${fmt(r.visitors)} personas que vieron esta pregunta la respondieron${r.visitors > answered ? ` · <span class="muted">${fmt(r.visitors - answered)} no respondieron</span>` : ''}</div>`;
+    } else if (prev) {
+      const rate = pct(r.visitors, prev.visitors);
+      const verb = r.call ? 'hicieron clic en llamar' : 'llegaron a este paso';
+      note = `<div class="note"><span class="tag ${rateClass(rate)}">${pctTxt(rate)}</span> <b>${fmt(r.visitors)}</b> de las ${fmt(prev.visitors)} personas de «${esc(prev.name)}» ${verb}</div>`;
+    }
+    const answersHTML = totalAns ? `<div class="answers"><div class="answers-title">Qué respondieron</div>${r.answers.map((a) => {
+      const p = pct(a.visitors, totalAns);
+      return `<div class="ans"><span class="ans-label">${esc(a.label || '(sin texto)')}</span><span class="ans-bar"><i style="width:${Math.max(2, p)}%"></i></span><span class="ans-num"><b>${pctTxt(p)}</b> · ${fmt(a.visitors)}</span></div>`;
+    }).join('')}</div>` : '';
     return `<div class="step ${r.call ? 'call' : ''}">
       <div class="num">${r.call ? ICON.phone : i + 1}</div>
       <div>
-        <div class="step-head"><span class="step-name">${esc(r.name)}</span><span class="step-num">${fmt(r.visitors)}${i ? `<small>${pctTxt(fromTotal)}</small>` : ''}</span></div>
-        <div class="bar"><i style="width:${Math.max(i ? 1.5 : 0, Math.min(100, fromTotal))}%"></i></div>
-        ${i ? `<div class="rates"><span class="tag ${rateClass(fromPrev)}">${pctTxt(fromPrev)} siguió desde el paso anterior</span>${fromPrev < 100 ? `<span class="tag">−${fmt(prev - r.visitors)} se fueron</span>` : ''}</div>` : ''}
-        ${r.answers && r.answers.length ? `<div class="answers">${r.answers.map((a) => `<span class="chip">${esc(a.label || '(sin texto)')} · <b>${fmt(a.visitors)}</b></span>`).join('')}</div>` : ''}
+        <div class="step-head"><span class="step-name">${esc(r.name)}</span><span class="step-num">${fmt(r.visitors)} <span class="unit">personas</span>${i ? `<small>${pctTxt(ofVisits)}</small>` : '<small>100%</small>'}</span></div>
+        <div class="bar"><i style="width:${Math.max(i ? 1.5 : 0, Math.min(100, ofVisits))}%"></i></div>
+        ${note}
+        ${answersHTML}
       </div>
     </div>`;
   }).join('');
-  return `<div class="card funnel">${head}${html}</div>`;
+  return `<div class="card funnel">${head}${legend}${html}</div>`;
 }
 
 async function deleteData(l) {
