@@ -28,7 +28,22 @@
   var pv = rid(), t0 = Date.now();
   var campaign = p.get('utm_campaign') || p.get('campaign') || null;
 
+  // Para escribir menos filas: cada paso visto, cada respuesta y cada clic en llamar se manda
+  // una sola vez por visita (sesión del navegador), aunque toquen el botón varias veces o
+  // recarguen la página. Los reportes cuentan personas únicas, así que los repetidos no suman nada.
+  var SK = 'qt_sent:' + L + ':' + (campaign || '');
+  var sent = {};
+  try { sent = JSON.parse(sessionStorage.getItem(SK) || '{}') || {}; } catch (e) {}
+  function once(type, step, label) {
+    var k = type + '|' + (step || '') + '|' + (label || '');
+    if (sent[k]) return false;
+    sent[k] = 1;
+    try { sessionStorage.setItem(SK, JSON.stringify(sent)); } catch (e) {}
+    return true;
+  }
+
   function send(type, step, label) {
+    if (type !== 'view' && !once(type, step, label)) return;
     var d = JSON.stringify({ lander: L, vid: vid, pv: pv, type: type, step: step || null, label: label || null,
       t: Date.now() - t0, campaign: campaign, qs: qs.slice(0, 500) });
     try {
@@ -64,11 +79,11 @@
   function watch() {
     var els = document.querySelectorAll('[data-qt-step]');
     if (!els.length || !('IntersectionObserver' in window)) return;
-    var done = {};
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
-        var name = en.target.getAttribute('data-qt-step');
-        if (en.isIntersecting && !done[name]) { done[name] = 1; send('seen', name); }
+        if (!en.isIntersecting) return;
+        io.unobserve(en.target); // ya se vio: dejar de vigilarlo
+        send('seen', en.target.getAttribute('data-qt-step'));
       });
     });
     els.forEach(function (el) { io.observe(el); });

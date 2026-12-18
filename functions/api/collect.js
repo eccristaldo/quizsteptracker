@@ -3,7 +3,7 @@ import { batch } from '../../lib/db.js';
 import { json, readBody } from '../../lib/http.js';
 
 const TYPES = new Set(['view', 'seen', 'click', 'call']);
-const BOTS = /bot|crawl|spider|facebookexternalhit|slurp|preview/i;
+const BOTS = /bot|crawl|spider|facebookexternalhit|slurp|preview|headless|lighthouse|pagespeed|gtmetrix|pingdom|uptime|monitor|scan|python|curl|wget|axios|node-fetch|go-http|java\/|okhttp|phantom|selenium|puppeteer|playwright/i;
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -19,6 +19,8 @@ export async function onRequest({ request, env }) {
   const body = await readBody(request);
   const list = (Array.isArray(body?.events) ? body.events : [body])
     .filter((e) => e && e.lander && e.vid && TYPES.has(e.type))
+    // Repetidos dentro del mismo envío no aportan nada (los reportes cuentan personas únicas)
+    .filter((e, i, a) => e.type === 'view' || a.findIndex((x) => x.vid === e.vid && x.type === e.type && x.step === e.step && x.label === e.label) === i)
     .slice(0, 20);
   if (!list.length) return json({ error: 'Evento inválido' }, 400, CORS);
 
