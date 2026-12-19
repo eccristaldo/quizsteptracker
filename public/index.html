@@ -532,7 +532,9 @@ function funnelHTML(title, s, sub) {
   if (!s.visitors) return `<div class="card funnel">${head}<div class="empty"><div class="ico">${ICON.chart}</div><b>Sin visitas en este periodo</b>Cuando llegue tráfico con el script puesto, el embudo aparece aquí.</div></div>`;
   // Cada fila es una pantalla: cuántos la vieron, cuántos hicieron clic para avanzar, y CTR = clics ÷ vieron
   const st = s.stages;
-  const rows = [{ name: 'Visitas', seen: s.visitors, clicks: st.length ? st[0].visitors : s.calls, what: st.length ? 'empezaron el quiz' : 'clic en llamar', answers: [] }];
+  // Empieza en la primera pantalla (Pregunta 1). Solo si la lander no tiene pasos marcados se usa
+  // una fila "Página": visitas → clic en llamar.
+  const rows = st.length ? [] : [{ name: 'Página', seen: s.visitors, clicks: Math.min(s.calls, s.visitors), what: 'clic en llamar', answers: [], call: true }];
   st.forEach((r, i) => {
     const last = i === st.length - 1;
     let clicks, what;
@@ -677,23 +679,23 @@ async function fetchReport() {
   return (await api('/report?' + p)).rows;
 }
 
-// Pantallas de una lander por posición, con la misma definición de CTR que el embudo:
-// CTR = hicieron clic ÷ vieron la pantalla.
-//  - Visita: "clic" = empezaron el quiz (vieron el primer paso).
+// Pantallas de una lander por posición (Paso 1 = la primera pregunta; las pantallas automáticas como "Cargando" no cuentan),
+// con la misma definición de CTR que el embudo: CTR = hicieron clic ÷ vieron la pantalla.
 //  - Pregunta: "clic" = personas que hicieron clic en esa pregunta (si no hay clics, las del paso siguiente).
 //  - Última pantalla: "clic" = clic en llamar.
+//  - Lander sin pasos marcados: una sola pantalla, visitas → clic en llamar.
 function repTransitions(r) {
   const st = r.steps;
-  const steps = [{ name: 'Visita', n: st.length ? st[0].visitors : r.calls, base: r.visitors, call: !st.length }];
-  st.forEach((s, i) => {
+  if (!st.length) return { steps: r.visitors ? [{ name: 'Página', n: Math.min(r.calls, r.visitors), base: r.visitors, call: true }] : [] };
+  const steps = st.map((s, i) => {
     const last = i === st.length - 1;
     const n = last ? r.calls : (s.clicked || st[i + 1].visitors);
-    steps.push({ name: s.name, n: Math.min(n, s.visitors), base: s.visitors, call: last });
+    return { name: s.name, n: Math.min(n, s.visitors), base: s.visitors, call: last };
   });
   return { steps };
 }
 const trPct = (t) => (t && t.base ? t.n / t.base * 100 : null);
-const colTitle = (i) => i === 0 ? 'Visita CTR' : `Pág ${i} CTR`;
+const colTitle = (i) => `Paso ${i + 1} CTR`;
 // Mejor % entre varias transiciones (null si no hay al menos 2 con base suficiente)
 function bestOf(list) {
   const vals = list.filter((t) => t && t.base >= MIN_BASE).map(trPct);
@@ -823,9 +825,9 @@ async function loadReport() {
           <button class="btn ghost icon" id="refresh" title="Actualizar">${ICON.refresh}</button>
         </div>
       </div>
-      <p class="rep-help"><b>CTR de cada pantalla</b> = de las personas que la vieron, el % que hizo clic (Visita: empezó el quiz · Pregunta: respondió · Pantalla final: clic en llamar). Se compara por posición (página 1, 2, 3…), aunque las landers tengan distinta cantidad de preguntas. <span class="win-key">★ Verde</span> = la mejor de esa columna. Marca hasta <b>3 landers</b> para compararlas lado a lado.</p>
+      <p class="rep-help"><b>CTR de cada paso</b> = de las personas que lo vieron, el % que hizo clic (Pregunta: respondió · Último paso: clic en llamar). Paso 1 es la primera pregunta; las pantallas sin botones, como «Cargando», no cuentan. Se compara por posición (paso 1, 2, 3…), aunque las landers tengan distinta cantidad de preguntas. <span class="win-key">★ Verde</span> = la mejor de esa columna. Marca hasta <b>3 landers</b> para compararlas lado a lado.</p>
       <div class="rep-wrap"><table class="rep">
-        <thead><tr><th class="ck"></th>${th('name', 'Lander')}${th('tag', 'Etiqueta')}${th('visitors', 'Visitas', 'Visitantes únicos')}${Array.from({ length: maxSteps }, (_, i) => th('t' + i, colTitle(i), 'De los que vieron esta página, % que hizo clic en una respuesta (o en llamar)')).join('')}${th('calls', 'Clic en llamar', 'Personas únicas que tocaron el teléfono')}${th('conv', 'Conversión', 'Clic en llamar ÷ visitas')}</tr></thead>
+        <thead><tr><th class="ck"></th>${th('name', 'Lander')}${th('tag', 'Etiqueta')}${th('visitors', 'Visitas', 'Visitantes únicos')}${Array.from({ length: maxSteps }, (_, i) => th('t' + i, colTitle(i), 'De los que vieron este paso, % que hizo clic en una respuesta (o en llamar)')).join('')}${th('calls', 'Clic en llamar', 'Personas únicas que tocaron el teléfono')}${th('conv', 'Conversión', 'Clic en llamar ÷ visitas')}</tr></thead>
         <tbody>${body}</tbody>
       </table></div>
       ${compareKeys.length ? `<div class="cmp-bar"><span><b>${compareKeys.length}</b> de 3 elegidas para comparar</span><span style="display:flex;gap:8px"><button class="btn ghost" id="cmpClear">Limpiar</button><button class="btn" id="cmpGo" ${compareKeys.length < 2 ? 'disabled title="Elige al menos 2"' : ''}>Comparar ${compareKeys.length}</button></span></div>` : ''}`;
@@ -883,7 +885,7 @@ async function loadCompare() {
     const stepRows = Array.from({ length: maxSteps }, (_, i) => {
       const list = trs.map((t) => t.steps[i]);
       const top = bestOf(list);
-      return `<tr><td class="rowh"><b>${colTitle(i)}</b><small>% de los que la vieron que hizo clic</small></td>${list.map((t) => trCell(t, top)).join('')}</tr>`;
+      return `<tr><td class="rowh"><b>${colTitle(i)}</b><small>% de los que lo vieron que hizo clic</small></td>${list.map((t) => trCell(t, top)).join('')}</tr>`;
     }).join('');
 
     main.innerHTML = `
@@ -905,7 +907,7 @@ async function loadCompare() {
           ${stepRows}
         </tbody>
       </table></div>
-      <p class="rep-help" style="margin-top:12px"><span class="win-key">★ Verde</span> = la mejor en esa fila (con al menos ${MIN_BASE} personas en el paso). Debajo de cada %: cuántas hicieron clic de cuántas vieron la página, y su nombre. En la última página de cada lander (la pantalla de llamada), el % es <b>clic en llamar</b>.</p>`;
+      <p class="rep-help" style="margin-top:12px"><span class="win-key">★ Verde</span> = la mejor en esa fila (con al menos ${MIN_BASE} personas en el paso). Debajo de cada %: cuántas hicieron clic de cuántas vieron el paso, y su nombre. En el último paso de cada lander (la pantalla de llamada), el % es <b>clic en llamar</b>.</p>`;
 
     $('back').onclick = showReport;
     main.querySelectorAll('#cmpRange button').forEach((b) => b.onclick = () => { range = b.dataset.r; loadCompare(); });

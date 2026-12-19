@@ -1,6 +1,7 @@
 // Embudo de una lander: visitas → cada paso → clic en llamar
 import { all } from '../../lib/db.js';
 import { json, checkAuth } from '../../lib/http.js';
+import { stepPairs, sortSteps, dropAuto } from '../../lib/order.js';
 
 export async function onRequest({ request, env }) {
   const denied = checkAuth(request, env);
@@ -23,34 +24,37 @@ export async function onRequest({ request, env }) {
   }
 
   try {
-    const [totals, steps, labels, campaigns] = await Promise.all([
+    const [totals, steps, labels, campaigns, pairs] = await Promise.all([
       all(env, `SELECT
           COUNT(DISTINCT CASE WHEN type = 'view' THEN vid END) AS visitors,
           SUM(CASE WHEN type = 'view' THEN 1 ELSE 0 END) AS pageviews,
           COUNT(DISTINCT CASE WHEN type = 'call' THEN vid END) AS calls
         FROM events WHERE ${where}`, params),
       // Cada paso = personas que lo vieron o hicieron clic dentro de él
-      all(env, `SELECT step, COUNT(DISTINCT vid) AS visitors, AVG(t) AS avg_t,
-          COUNT(DISTINCT CASE WHEN type = 'click' THEN vid END) AS answered
-        FROM events WHERE ${where} AND type IN ('seen', 'click') AND step IS NOT NULL
+      all(env, `SELECT step, COUNT(DISTINCT CASE WHEN type IN ('seen', 'click') THEN vid END) AS visitors,
+          AVG(CASE WHEN type IN ('seen', 'click') THEN t END) AS avg_t,
+          COUNT(DISTINCT CASE WHEN type = 'click' THEN vid END) AS answered,
+          COUNT(DISTINCT CASE WHEN type IN ('click', 'call') THEN vid END) AS clicked
+        FROM events WHERE ${where} AND type IN ('seen', 'click', 'call') AND step IS NOT NULL
         GROUP BY step`, params),
       all(env, `SELECT step, label, COUNT(DISTINCT vid) AS visitors
         FROM events WHERE ${where} AND type = 'click' AND step IS NOT NULL
         GROUP BY step, label ORDER BY visitors DESC`, params),
       all(env, `SELECT DISTINCT COALESCE(campaign, '(sin campaña)') AS c
         FROM events WHERE lander = ?1 ORDER BY c LIMIT 100`, [lander]),
+      stepPairs(env, where, params),
     ]);
 
     const t = totals[0] || {};
-    const stages = steps
+    const stages = dropAuto(sortSteps(steps.filter((s) => +s.visitors)
       .map((s) => ({
         name: s.step,
         visitors: +s.visitors,
         answered: +s.answered || 0, // personas que hicieron clic en alguna respuesta de este paso
+        clicked: +s.clicked || 0, // respuesta o teléfono
         avgT: +s.avg_t || 0,
         answers: labels.filter((l) => l.step === s.step).map((l) => ({ label: l.label, visitors: +l.visitors })),
-      }))
-      .sort((a, b) => a.avgT - b.avgT);
+      })), pairs[lander])); // orden y pantallas automáticas: ver lib/order.js
 
     return json({
       visitors: +t.visitors || 0,
