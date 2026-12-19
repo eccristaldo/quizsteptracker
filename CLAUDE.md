@@ -15,7 +15,7 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 - `public/index.html`: dashboard (HTML + JS vanilla, en español).
 - `public/t.js`: script que se pega en cada lander. Manda eventos con sendBeacon (text/plain, sin preflight). Para ahorrar filas en D1, `seen`/`click`/`call` se mandan una sola vez por sesión del navegador (sessionStorage `qt_sent:*`) por tipo+paso+respuesta; `view` siempre se manda.
 - `public/_headers`: cache y CORS de t.js.
-- `functions/api/collect.js`: POST público que recibe eventos (filtra bots).
+- `functions/api/collect.js`: POST público que recibe eventos (filtra bots y descarta eventos de landers que no existen en la tabla `landers`).
 - `functions/api/landers.js`: GET/POST/PATCH/DELETE de landers (requiere contraseña). `PATCH ?slug=X {name, tag}` cambia el nombre y/o la etiqueta (el slug no cambia). `DELETE ?slug=X&only=data` borra solo los eventos y deja la lander; sin `only` borra la lander completa.
 - `functions/api/stats.js`: embudo de una lander (requiere contraseña).
 - `functions/api/report.js`: reporte de todas las landers, una fila por lander o por lander+campaña (`?by=campaign`).
