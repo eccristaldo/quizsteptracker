@@ -532,7 +532,9 @@ function funnelHTML(title, s, sub) {
   if (!s.visitors) return `<div class="card funnel">${head}<div class="empty"><div class="ico">${ICON.chart}</div><b>Sin visitas en este periodo</b>Cuando llegue tráfico con el script puesto, el embudo aparece aquí.</div></div>`;
   // Cada fila es una pantalla: cuántos la vieron, cuántos hicieron clic para avanzar, y CTR = clics ÷ vieron
   const st = s.stages;
-  const rows = [{ name: 'Visitas', seen: s.visitors, clicks: st.length ? st[0].visitors : s.calls, what: st.length ? 'empezaron el quiz' : 'clic en llamar', answers: [] }];
+  // Empieza en la primera pantalla (Pregunta 1). Solo si la lander no tiene pasos marcados se usa
+  // una fila "Página": visitas → clic en llamar.
+  const rows = st.length ? [] : [{ name: 'Página', seen: s.visitors, clicks: Math.min(s.calls, s.visitors), what: 'clic en llamar', answers: [], call: true }];
   st.forEach((r, i) => {
     const last = i === st.length - 1;
     let clicks, what;
@@ -677,23 +679,23 @@ async function fetchReport() {
   return (await api('/report?' + p)).rows;
 }
 
-// Pantallas de una lander por posición, con la misma definición de CTR que el embudo:
-// CTR = hicieron clic ÷ vieron la pantalla.
-//  - Visita: "clic" = empezaron el quiz (vieron el primer paso).
+// Pantallas de una lander por posición (Pág 1 = la primera pantalla que ve la persona),
+// con la misma definición de CTR que el embudo: CTR = hicieron clic ÷ vieron la pantalla.
 //  - Pregunta: "clic" = personas que hicieron clic en esa pregunta (si no hay clics, las del paso siguiente).
 //  - Última pantalla: "clic" = clic en llamar.
+//  - Lander sin pasos marcados: una sola pantalla, visitas → clic en llamar.
 function repTransitions(r) {
   const st = r.steps;
-  const steps = [{ name: 'Visita', n: st.length ? st[0].visitors : r.calls, base: r.visitors, call: !st.length }];
-  st.forEach((s, i) => {
+  if (!st.length) return { steps: r.visitors ? [{ name: 'Página', n: Math.min(r.calls, r.visitors), base: r.visitors, call: true }] : [] };
+  const steps = st.map((s, i) => {
     const last = i === st.length - 1;
     const n = last ? r.calls : (s.clicked || st[i + 1].visitors);
-    steps.push({ name: s.name, n: Math.min(n, s.visitors), base: s.visitors, call: last });
+    return { name: s.name, n: Math.min(n, s.visitors), base: s.visitors, call: last };
   });
   return { steps };
 }
 const trPct = (t) => (t && t.base ? t.n / t.base * 100 : null);
-const colTitle = (i) => i === 0 ? 'Visita CTR' : `Pág ${i} CTR`;
+const colTitle = (i) => `Pág ${i + 1} CTR`;
 // Mejor % entre varias transiciones (null si no hay al menos 2 con base suficiente)
 function bestOf(list) {
   const vals = list.filter((t) => t && t.base >= MIN_BASE).map(trPct);
@@ -823,7 +825,7 @@ async function loadReport() {
           <button class="btn ghost icon" id="refresh" title="Actualizar">${ICON.refresh}</button>
         </div>
       </div>
-      <p class="rep-help"><b>CTR de cada pantalla</b> = de las personas que la vieron, el % que hizo clic (Visita: empezó el quiz · Pregunta: respondió · Pantalla final: clic en llamar). Se compara por posición (página 1, 2, 3…), aunque las landers tengan distinta cantidad de preguntas. <span class="win-key">★ Verde</span> = la mejor de esa columna. Marca hasta <b>3 landers</b> para compararlas lado a lado.</p>
+      <p class="rep-help"><b>CTR de cada pantalla</b> = de las personas que la vieron, el % que hizo clic (Pregunta: respondió · Pantalla final: clic en llamar). Pág 1 es la primera pantalla de la lander. Se compara por posición (página 1, 2, 3…), aunque las landers tengan distinta cantidad de preguntas. <span class="win-key">★ Verde</span> = la mejor de esa columna. Marca hasta <b>3 landers</b> para compararlas lado a lado.</p>
       <div class="rep-wrap"><table class="rep">
         <thead><tr><th class="ck"></th>${th('name', 'Lander')}${th('tag', 'Etiqueta')}${th('visitors', 'Visitas', 'Visitantes únicos')}${Array.from({ length: maxSteps }, (_, i) => th('t' + i, colTitle(i), 'De los que vieron esta página, % que hizo clic en una respuesta (o en llamar)')).join('')}${th('calls', 'Clic en llamar', 'Personas únicas que tocaron el teléfono')}${th('conv', 'Conversión', 'Clic en llamar ÷ visitas')}</tr></thead>
         <tbody>${body}</tbody>

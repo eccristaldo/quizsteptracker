@@ -2,6 +2,7 @@
 // (o por lander + campaña) con visitas, cada paso y clics en llamar.
 import { all } from '../../lib/db.js';
 import { json, checkAuth } from '../../lib/http.js';
+import { stepPairs, sortSteps } from '../../lib/order.js';
 
 export async function onRequest({ request, env }) {
   const denied = checkAuth(request, env);
@@ -18,7 +19,7 @@ export async function onRequest({ request, env }) {
   const camp = byCampaign ? `COALESCE(campaign, '(sin campaña)')` : `''`;
 
   try {
-    const [landers, totals, steps] = await Promise.all([
+    const [landers, totals, steps, pairs] = await Promise.all([
       all(env, `SELECT slug, name, created_at, tag FROM landers ORDER BY created_at DESC`),
       all(env, `SELECT lander, ${camp} AS campaign,
           COUNT(DISTINCT CASE WHEN type = 'view' THEN vid END) AS visitors,
@@ -33,19 +34,21 @@ export async function onRequest({ request, env }) {
           COUNT(CASE WHEN type IN ('seen', 'click') THEN t END) AS n_t
         FROM events WHERE ${where} AND type IN ('seen', 'click', 'call') AND step IS NOT NULL
         GROUP BY lander, ${camp}, step`, params),
+      stepPairs(env, where, params),
     ]);
 
-    // Orden de los pasos por lander (promedio de t de toda la lander, así todas sus campañas
-    // muestran los pasos en el mismo orden)
-    const order = {};
+    // Orden de los pasos por lander (toda la lander junta, así todas sus campañas muestran los
+    // pasos en el mismo orden). Ver lib/order.js.
+    const agg = {};
     for (const s of steps) {
       if (!+s.visitors) continue;
-      const o = ((order[s.lander] ||= {})[s.step] ||= { sum: 0, n: 0 });
-      o.sum += +s.sum_t || 0; o.n += +s.n_t || 0;
+      const o = ((agg[s.lander] ||= {})[s.step] ||= { name: s.step, visitors: 0, sum: 0, n: 0 });
+      o.visitors += +s.visitors; o.sum += +s.sum_t || 0; o.n += +s.n_t || 0;
     }
     const stepNames = {};
-    for (const [lander, m] of Object.entries(order)) {
-      stepNames[lander] = Object.keys(m).sort((a, b) => (m[a].n ? m[a].sum / m[a].n : 0) - (m[b].n ? m[b].sum / m[b].n : 0));
+    for (const [lander, m] of Object.entries(agg)) {
+      const list = Object.values(m).map((o) => ({ name: o.name, visitors: o.visitors, avgT: o.n ? o.sum / o.n : 0 }));
+      stepNames[lander] = sortSteps(list, pairs[lander]).map((o) => o.name);
     }
 
     const names = Object.fromEntries(landers.map((l) => [l.slug, l.name]));
