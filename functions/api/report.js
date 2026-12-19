@@ -2,7 +2,7 @@
 // (o por lander + campaña) con visitas, cada paso y clics en llamar.
 import { all } from '../../lib/db.js';
 import { json, checkAuth } from '../../lib/http.js';
-import { stepPairs, sortSteps } from '../../lib/order.js';
+import { stepPairs, sortSteps, dropAuto } from '../../lib/order.js';
 
 export async function onRequest({ request, env }) {
   const denied = checkAuth(request, env);
@@ -42,13 +42,13 @@ export async function onRequest({ request, env }) {
     const agg = {};
     for (const s of steps) {
       if (!+s.visitors) continue;
-      const o = ((agg[s.lander] ||= {})[s.step] ||= { name: s.step, visitors: 0, sum: 0, n: 0 });
-      o.visitors += +s.visitors; o.sum += +s.sum_t || 0; o.n += +s.n_t || 0;
+      const o = ((agg[s.lander] ||= {})[s.step] ||= { name: s.step, visitors: 0, clicked: 0, sum: 0, n: 0 });
+      o.visitors += +s.visitors; o.clicked += +s.clicked || 0; o.sum += +s.sum_t || 0; o.n += +s.n_t || 0;
     }
     const stepNames = {};
     for (const [lander, m] of Object.entries(agg)) {
-      const list = Object.values(m).map((o) => ({ name: o.name, visitors: o.visitors, avgT: o.n ? o.sum / o.n : 0 }));
-      stepNames[lander] = sortSteps(list, pairs[lander]).map((o) => o.name);
+      const list = Object.values(m).map((o) => ({ name: o.name, visitors: o.visitors, clicked: o.clicked, avgT: o.n ? o.sum / o.n : 0 }));
+      stepNames[lander] = dropAuto(sortSteps(list, pairs[lander])).map((o) => o.name);
     }
 
     const names = Object.fromEntries(landers.map((l) => [l.slug, l.name]));
