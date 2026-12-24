@@ -425,7 +425,7 @@ async function aiEdit() {
 async function saveEditor(status) {
   collect();
   const body = { name: ed.name, tag: ed.tag, domain: ed.domain || '', path: ed.path || '', html: ed.html || '',
-    head_code: ed.head_code || '', body_start: ed.body_start || '', body_end: ed.body_end || '', ai: !!ed.ai };
+    head_code: ed.head_code || '', body_start: ed.body_start || '', body_end: ed.body_end || '', ai: !!ed.ai, labels: ed.labels || {} };
   if (status) body.status = status;
   try {
     const l = await api('/builder?slug=' + encodeURIComponent(ed.slug), { method: 'PUT', body: JSON.stringify(body) });

@@ -6,6 +6,7 @@
 //   cuenta visitas, no cambia textos sola), con los textos editables y un script chico que avisa cada cambio.
 // - Cada cambio se aplica al elemento N de la fuente y se vuelve a armar el HTML. Solo cambia el
 //   contenido de ese elemento: los atributos (data-qt-step, data-qt-label, href tel:, clases) no se tocan.
+// - Si cambias el texto de un botón de respuesta, se guarda el nombre nuevo en landers.labels (ver lib/labels.js).
 
 let te = { on: false, doc: null, step: '', hidden: false };
 const TE_SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TITLE', 'TEXTAREA', 'SELECT', 'OPTION', 'SVG', 'TEMPLATE', 'IFRAME', 'HEAD']);
@@ -89,6 +90,7 @@ const TE_FRAME_CSS = `[data-qte]{outline:1px dashed rgba(99,102,241,.55)!importa
 // HTML de la vista previa en modo edición
 function teFrameHtml() {
   te.doc = teParse(ed.html);
+  te.base = {};
   te.doctype = /^\s*<!doctype/i.test(String(ed.html || ''));
   const copy = te.doc.cloneNode(true);
   // Sin los scripts de la lander ni sus eventos en línea (onclick, onload…)
@@ -113,7 +115,7 @@ function teBarHTML() {
   if (!te.step) te.step = steps[0] || '';
   if (te.step && te.step !== '*' && !steps.includes(te.step)) te.step = steps[0] || '';
   const chips = steps.map((s, i) => `<button class="chip ${te.step === s ? 'on' : ''}" data-step="${esc(s)}">${i + 1}. ${esc(s)}</button>`).join('');
-  return `<p class="te-help">Haz clic en cualquier texto para cambiarlo. Mientras editas, los botones no avanzan y no se cuentan visitas.</p>
+  return `<p class="te-help">Haz clic en cualquier texto para cambiarlo. Mientras editas, los botones no avanzan y no se cuentan visitas. Si cambias una respuesta, el reporte muestra el texto nuevo y le suma los clics de antes.</p>
     ${steps.length ? `<div class="te-steps"><span>Pantalla:</span>${chips}<button class="chip ${te.step === '*' ? 'on' : ''}" data-step="*">Todas</button></div>` : ''}
     <label class="te-hidden"><input type="checkbox" id="teHidden" ${te.hidden ? 'checked' : ''}> Mostrar también lo oculto (ej. botón de llamada que aparece con retraso)</label>`;
 }
@@ -135,6 +137,54 @@ function teSetMode(on) {
   paintPreview();
 }
 
+// ---- Nombres de respuesta en el reporte ----
+// t.js manda cada clic con el data-qt-label del botón (o su texto si no tiene). Si cambias el texto,
+// guardamos en ed.labels qué nombre mostrar: el reporte usa el texto nuevo y suma los clics de antes.
+const TE_BTN = 'a,button,[role=button],input[type=submit],input[type=button],[data-qt-label]';
+const teNorm = (v) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+// Nombre para mostrar: sin íconos al inicio (✓, ✕, 📞…)
+const teShown = (v) => teNorm(String(v || '').replace(/^[^\p{L}\p{N}¿¡]+/u, ''));
+
+// Igual que stepOf() de t.js
+function teStepOf(el) {
+  let x = el.closest('[data-qt-step]');
+  if (x) return x.getAttribute('data-qt-step');
+  x = el.closest('section[id],[id^="panel"],[id^="step"]');
+  return x ? x.id : 'pagina';
+}
+
+// Botones que cambian al editar el elemento: el botón que lo contiene o los que tiene adentro
+function teButtons(el) {
+  const up = el.closest(TE_BTN);
+  return (up ? [up] : [...el.querySelectorAll(TE_BTN)]).map((b) => ({
+    step: teStepOf(b),
+    sent: teNorm(b.getAttribute('data-qt-label')) || teNorm(b.textContent), // lo que manda t.js
+    text: teShown(b.textContent),
+    tel: /^tel:/i.test(b.getAttribute('href') || ''),
+  }));
+}
+
+// Lo que t.js mandaba al abrir el editor, por botón (así no se juntan nombres a medio escribir)
+te.base = {};
+function teRenameButtons(id, before, after) {
+  if (before.length !== after.length) return;
+  before.forEach((b, i) => {
+    const a = after[i];
+    if (a.tel || !a.text || a.step !== b.step || a.text === b.text) return;
+    const key = id + ':' + i;
+    if (!te.base[key]) te.base[key] = b;
+    const base = te.base[key];
+    const map = ed.labels = ed.labels || {};
+    const m = map[a.step] = map[a.step] || {};
+    const shown = m[base.sent] || base.sent; // nombre que mostraba el reporte
+    // Todo lo que se mostraba con el nombre viejo pasa al nuevo
+    Object.keys(m).forEach((k) => { if (m[k] === shown) m[k] = a.text; });
+    m[base.sent] = a.text;
+    Object.keys(m).forEach((k) => { if (k === m[k]) delete m[k]; });
+    if (!Object.keys(m).length) delete map[a.step];
+  });
+}
+
 // Cambios que llegan desde la vista previa
 window.addEventListener('message', (e) => {
   const f = $('edFrame');
@@ -144,8 +194,10 @@ window.addEventListener('message', (e) => {
   if (d.qte !== 'edit' || !te.doc) return;
   const el = te.doc.querySelector(`[data-qte="${String(d.id).replace(/[^0-9]/g, '')}"]`);
   if (!el || el.innerHTML === d.html) return;
+  const before = teButtons(el);
   el.innerHTML = String(d.html);
   teClean(el);
+  teRenameButtons(d.id, before, teButtons(el));
   ed.html = teSerialize(te.doc, te.doctype);
   markDirty();
 });

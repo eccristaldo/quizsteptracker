@@ -9,6 +9,7 @@ import { all, batch } from '../../lib/db.js';
 import { json, readBody, checkAuth } from '../../lib/http.js';
 import { cleanDomain, cleanPath, validDomain, detectSteps } from '../../lib/pages.js';
 import { slugify } from '../../lib/slug.js';
+import { cleanLabels, parseLabels } from '../../lib/labels.js';
 
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ','now')`;
 const MAX_HTML = 900 * 1024; // D1 guarda filas de hasta ~2 MB; dejamos margen
@@ -43,6 +44,7 @@ function fields(b) {
       out[k] = text(b[k], MAX_CODE) || null;
     }
   }
+  if ('labels' in b) out.labels = cleanLabels(b.labels);
   if ('status' in b) {
     if (!['draft', 'published'].includes(b.status)) throw new Bad('Estado no válido');
     out.status = b.status;
@@ -64,8 +66,9 @@ async function checkPublish(env, l) {
 }
 
 async function getOne(env, slug) {
-  const [l] = await all(env, `SELECT slug, name, tag, domain, path, html, head_code, body_start, body_end, status, ai, created_at, updated_at
+  const [l] = await all(env, `SELECT slug, name, tag, domain, path, html, head_code, body_start, body_end, status, ai, labels, created_at, updated_at
     FROM landers WHERE slug = ?1`, [slug]);
+  if (l) l.labels = parseLabels(l.labels);
   return l || null;
 }
 
@@ -104,7 +107,8 @@ export async function onRequest({ request, env }) {
         let path = cleanPath(`${src.path || 'lander'}-copia`);
         for (let i = 2; src.domain && await urlTaken(env, src.domain, path); i++) path = cleanPath(`${src.path || 'lander'}-copia-${i}`);
         f = { name: `${src.name} (copia)`.slice(0, 80), tag: src.tag, domain: src.domain, path, html: src.html,
-          head_code: src.head_code, body_start: src.body_start, body_end: src.body_end, ai: src.ai ? 1 : 0 };
+          head_code: src.head_code, body_start: src.body_start, body_end: src.body_end, ai: src.ai ? 1 : 0,
+          labels: cleanLabels(src.labels) };
       } else {
         f = fields((await readBody(request)) || {});
         if (!f.name) return json({ error: 'Ponle un nombre a la lander' }, 400);
