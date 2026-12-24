@@ -170,9 +170,12 @@ async function streamAI(body, onProgress, signal) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!line.startsWith('data:')) continue;
       let ev; try { ev = JSON.parse(line.slice(5)); } catch (e) { continue; }
-      if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { text += ev.delta.text; phase = 'writing'; }
-      else if (ev.type === 'message_delta' && ev.delta?.stop_reason) stop = ev.delta.stop_reason;
-      else if (ev.type === 'error') throw new Error(ev.error?.type === 'overloaded_error' ? 'La API de Claude está saturada. Intenta en un minuto.' : (ev.error?.message || 'Error de la IA'));
+      // Eventos de la Responses API de OpenAI
+      if (ev.type === 'response.output_text.delta') { text += ev.delta || ''; phase = 'writing'; }
+      else if (ev.type === 'response.refusal.delta') stop = 'refusal';
+      else if (ev.type === 'response.incomplete') stop = ev.response?.incomplete_details?.reason === 'content_filter' ? 'refusal' : 'max_tokens';
+      else if (ev.type === 'response.failed') throw new Error(ev.response?.error?.message || 'La IA falló. Intenta de nuevo.');
+      else if (ev.type === 'error') throw new Error(ev.message || ev.error?.message || 'Error de la IA');
     }
     onProgress && onProgress({ phase, chars: text.length });
   }

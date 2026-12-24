@@ -1,12 +1,13 @@
-// Crear o editar una lander con IA (Claude). Requiere contraseña y el secreto ANTHROPIC_API_KEY.
+// Crear o editar una lander con IA (OpenAI, Responses API). Requiere contraseña y el secreto OPENAI_API_KEY.
 //   POST {mode:'create', prompt, name?, base_slug?, language?} → genera una lander nueva
 //   POST {mode:'edit', prompt, html}                          → aplica cambios a un HTML
-// La respuesta es el stream de la API de Claude (Server-Sent Events) tal cual: el dashboard va
+// La respuesta es el stream de la API de OpenAI (Server-Sent Events) tal cual: el dashboard va
 // juntando el texto y muestra el progreso. El HTML final NO se guarda aquí; el dashboard lo guarda.
 import { all } from '../../lib/db.js';
 import { json, readBody, checkAuth } from '../../lib/http.js';
 
-const MODEL = 'claude-opus-5-6';
+// gpt-6.2-sol: buen balance calidad/costo (~US$0.15 por lander). Para máxima calidad: AI_MODEL=gpt-6.3-astra (~US$0.55).
+const MODEL = 'gpt-6.2-sol';
 const MAX_PROMPT = 4000;
 const MAX_HTML = 300 * 1024;
 
@@ -38,8 +39,8 @@ export async function onRequest({ request, env }) {
   const denied = checkAuth(request, env);
   if (denied) return denied;
   if (request.method !== 'POST') return json({ error: 'Solo POST' }, 405);
-  if (!env.ANTHROPIC_API_KEY) {
-    return json({ error: 'Falta configurar la clave de la API de Claude: en Cloudflare → Pages → Settings → Variables and Secrets agrega el secreto ANTHROPIC_API_KEY y vuelve a desplegar.' }, 400);
+  if (!env.OPENAI_API_KEY) {
+    return json({ error: 'Falta configurar la clave de OpenAI: en Cloudflare → Pages → Settings → Variables and Secrets agrega el secreto OPENAI_API_KEY y vuelve a desplegar.' }, 400);
   }
   const b = (await readBody(request)) || {};
   b.prompt = String(b.prompt || '').trim().slice(0, MAX_PROMPT);
@@ -56,33 +57,29 @@ export async function onRequest({ request, env }) {
     if (r?.html) base = String(r.html).slice(0, MAX_HTML);
   }
 
-  const upstream = await fetch(`${env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com'}/v1/messages`, {
+  const upstream = await fetch(`${env.OPENAI_BASE_URL || 'https://api.openai.com'}/v1/responses`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-api-key': env.ANTHROPIC_API_KEY,
-      'anthropic-version': '2026-10-21',
-      // Si la IA rechaza el pedido por seguridad, la API lo reintenta sola con otro modelo
-      'anthropic-beta': 'server-side-fallback-2026-07-01',
+      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
     },
     body: JSON.stringify({
       model: env.AI_MODEL || MODEL,
-      max_tokens: 64000,
+      instructions: SYSTEM,
+      input: userMessage(b, base),
       stream: true,
-      thinking: { type: 'adaptive' },
-      output_config: { effort: 'medium' },
-      fallbacks: 'default',
-      system: SYSTEM,
-      messages: [{ role: 'user', content: userMessage(b, base) }],
+      store: false,
+      max_output_tokens: 64000,
+      reasoning: { effort: 'medium' },
     }),
   });
 
   if (!upstream.ok) {
     const data = await upstream.json().catch(() => ({}));
-    const msg = data?.error?.message || `La API de Claude respondió ${upstream.status}`;
-    const human = upstream.status === 401 ? 'La clave ANTHROPIC_API_KEY no es válida' :
-      upstream.status === 429 ? 'La API de Claude está ocupada o llegaste al límite. Intenta en un minuto.' :
-      upstream.status === 529 ? 'La API de Claude está saturada. Intenta en un minuto.' : msg;
+    const msg = data?.error?.message || `La API de OpenAI respondió ${upstream.status}`;
+    const human = upstream.status === 401 ? 'La clave OPENAI_API_KEY no es válida' :
+      upstream.status === 429 ? 'OpenAI está ocupado, llegaste al límite o no hay saldo en la cuenta. Intenta en un minuto o revisa tu saldo.' :
+      upstream.status >= 500 ? 'OpenAI está con problemas. Intenta en un minuto.' : msg;
     return json({ error: human }, 502);
   }
 

@@ -9,7 +9,7 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 - Repo de GitHub conectado: cada push a `main` se publica solo en 1–2 min.
 - Base de datos: Cloudflare D1 `lander-tracker`, conectada con el binding `DB`.
 - Secreto `DASHBOARD_PASSWORD` (contraseña del dashboard, header `x-pass`).
-- Builder (opcionales): `ANTHROPIC_API_KEY` (crear/editar con IA), `CF_API_TOKEN` (Pages: Edit + DNS: Edit) y `CF_ACCOUNT_ID` (conectar dominios solos). `CF_PAGES_PROJECT` (por defecto `quizsteptracker`), `AI_MODEL`, `DASHBOARD_HOST` y `ANTHROPIC_BASE_URL` (solo pruebas) también se pueden definir.
+- Builder (opcionales): `OPENAI_API_KEY` (crear/editar con IA, modelo `gpt-6.2-sol`; cambiar con `AI_MODEL`), `CF_API_TOKEN` (Pages: Edit + DNS: Edit) y `CF_ACCOUNT_ID` (conectar dominios solos). `CF_PAGES_PROJECT` (por defecto `quizsteptracker`), `AI_MODEL`, `DASHBOARD_HOST` y `OPENAI_BASE_URL` (solo pruebas) también se pueden definir.
 - Sin build: la carpeta de salida es `public/`. Sin dependencias npm.
 
 ## Estructura
@@ -18,7 +18,7 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 - `functions/[[path]].js`: sirve las landers del builder. En dominios propios busca por dominio + extensión; en `*.pages.dev`/localhost solo atiende `/l/SLUG` (aislada con CSP sandbox) y lo demás pasa al dashboard con `next()`. Un host que no es del builder (no está en `domains` ni en `landers.domain`) también pasa con `next()`. `/t.js` se sirve en todos los dominios y el tracker se inyecta como `<script src="/t.js">` (mismo dominio).
 - `functions/api/builder.js`: landers del builder (GET lista / ?slug, POST, POST ?duplicate=, PUT). Borrar = `DELETE /api/landers`.
 - `functions/api/domains.js`: dominios (GET, GET ?check=, POST, DELETE). Con `CF_API_TOKEN` los agrega al proyecto de Pages y crea el CNAME si el nombre no tiene registro (nunca pisa uno existente).
-- `functions/api/ai.js`: proxy de streaming a la API de Claude (raw fetch, sin SDK por la regla de cero dependencias).
+- `functions/api/ai.js`: proxy de streaming a la Responses API de OpenAI (raw fetch, sin SDK por la regla de cero dependencias).
 - `lib/pages.js`: armar la página final (tracker + código extra), limpiar dominio/extensión.
 - `public/t.js`: script que se pega en cada lander. Manda eventos con sendBeacon (text/plain, sin preflight). Para ahorrar filas en D1, `seen`/`click`/`call` se mandan una sola vez por sesión del navegador (sessionStorage `qt_sent:*`) por tipo+paso+respuesta; `view` siempre se manda.
 - `public/_headers`: cache y CORS de t.js.
