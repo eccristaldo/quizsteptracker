@@ -15,6 +15,7 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 ## Estructura
 - `public/index.html`: dashboard (HTML + JS vanilla, en español).
 - `public/builder.js`: vistas del builder (lista, crear con IA, editor, código, dominios). Usa las funciones globales de index.html.
+- `public/text-edit.js`: modo "Editar textos" de la vista previa. Marca con DOMParser los elementos con texto (`data-qte`), muestra una copia sin scripts de la lander (contenteditable, iframe sandbox) y aplica cada cambio solo al contenido de ese elemento en la fuente. Nunca toca atributos (data-qt-*, href, clases). Ojo: cambiar el texto de un botón no cambia su `data-qt-label`.
 - `functions/[[path]].js`: sirve las landers del builder. En dominios propios busca por dominio + extensión; en `*.pages.dev`/localhost solo atiende `/l/SLUG` (aislada con CSP sandbox) y lo demás pasa al dashboard con `next()`. Un host que no es del builder (no está en `domains` ni en `landers.domain`) también pasa con `next()`. `/t.js` se sirve en todos los dominios y el tracker se inyecta como `<script src="/t.js">` (mismo dominio).
 - `functions/api/builder.js`: landers del builder (GET lista / ?slug, POST, POST ?duplicate=, PUT). Borrar = `DELETE /api/landers`.
 - `functions/api/domains.js`: dominios (GET, GET ?check=, POST, DELETE). Con `CF_API_TOKEN` los agrega al proyecto de Pages y crea el CNAME si el nombre no tiene registro (nunca pisa uno existente).
