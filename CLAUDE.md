@@ -15,10 +15,12 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 ## Estructura
 - `public/index.html`: dashboard (HTML + JS vanilla, en español).
 - `public/builder.js`: vistas del builder (lista, crear con IA, editor, código, dominios). Usa las funciones globales de index.html.
+- `public/text-edit.js`: modo "Editar textos" de la vista previa. Marca con DOMParser los elementos con texto (`data-qte`), muestra una copia sin scripts de la lander (contenteditable, iframe sandbox) y aplica cada cambio solo al contenido de ese elemento en la fuente. Nunca toca atributos (data-qt-*, href, clases). Cambiar el texto de un botón no cambia su `data-qt-label`: se guarda el nombre nuevo en `landers.labels` y `stats.js` lo muestra, sumando los clics del nombre viejo (`lib/labels.js`).
 - `functions/[[path]].js`: sirve las landers del builder. En dominios propios busca por dominio + extensión; en `*.pages.dev`/localhost solo atiende `/l/SLUG` (aislada con CSP sandbox) y lo demás pasa al dashboard con `next()`. Un host que no es del builder (no está en `domains` ni en `landers.domain`) también pasa con `next()`. `/t.js` se sirve en todos los dominios y el tracker se inyecta como `<script src="/t.js">` (mismo dominio).
 - `functions/api/builder.js`: landers del builder (GET lista / ?slug, POST, POST ?duplicate=, PUT). Borrar = `DELETE /api/landers`.
 - `functions/api/domains.js`: dominios (GET, GET ?check=, POST, DELETE). Con `CF_API_TOKEN` los agrega al proyecto de Pages y crea el CNAME si el nombre no tiene registro (nunca pisa uno existente).
 - `functions/api/ai.js`: proxy de streaming a la Responses API de OpenAI (raw fetch, sin SDK por la regla de cero dependencias).
+- `lib/labels.js`: nombres de respuesta que se muestran en el embudo (`landers.labels` = JSON `{paso: {nombre_enviado: nombre_a_mostrar}}`).
 - `lib/pages.js`: armar la página final (tracker + código extra), limpiar dominio/extensión.
 - `public/t.js`: script que se pega en cada lander. Manda eventos con sendBeacon (text/plain, sin preflight). Para ahorrar filas en D1, `seen`/`click`/`call` se mandan una sola vez por sesión del navegador (sessionStorage `qt_sent:*`) por tipo+paso+respuesta; `view` siempre se manda.
 - `public/_headers`: cache y CORS de t.js.
@@ -30,7 +32,7 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 - `lib/http.js`: helpers de respuesta y auth.
 
 ## Modelo de datos (SQLite / D1)
-- `landers(slug PK, name, created_at, tag, built, domain, path, html, head_code, body_start, body_end, status, ai, updated_at)`
+- `landers(slug PK, name, created_at, tag, built, domain, path, html, head_code, body_start, body_end, status, ai, updated_at, labels)`
   - columnas después de `tag` = builder (agregadas con ALTER TABLE; `built=1` = creada en el builder; `status` draft|published; `path` sin "/" inicial, '' = raíz). Índice único `(domain, path)`.
 - `domains(name PK, status, detail JSON, created_at, checked_at)` (dominios del builder)
 - `events(id, lander, vid, pv, type, step, label, t, campaign, qs, ts)`

@@ -1,6 +1,7 @@
 // Embudo de una lander: visitas → cada paso → clic en llamar
 import { all } from '../../lib/db.js';
 import { json, checkAuth } from '../../lib/http.js';
+import { renameAnswers, parseLabels } from '../../lib/labels.js';
 import { stepPairs, sortSteps, dropAuto } from '../../lib/order.js';
 
 export async function onRequest({ request, env }) {
@@ -24,7 +25,7 @@ export async function onRequest({ request, env }) {
   }
 
   try {
-    const [totals, steps, labels, campaigns, pairs] = await Promise.all([
+    const [totals, steps, labels, campaigns, pairs, meta] = await Promise.all([
       all(env, `SELECT
           COUNT(DISTINCT CASE WHEN type = 'view' THEN vid END) AS visitors,
           SUM(CASE WHEN type = 'view' THEN 1 ELSE 0 END) AS pageviews,
@@ -43,7 +44,9 @@ export async function onRequest({ request, env }) {
       all(env, `SELECT DISTINCT COALESCE(campaign, '(sin campaña)') AS c
         FROM events WHERE lander = ?1 ORDER BY c LIMIT 100`, [lander]),
       stepPairs(env, where, params),
+      all(env, `SELECT labels FROM landers WHERE slug = ?1`, [lander]).catch(() => []),
     ]);
+    const names = parseLabels(meta[0] && meta[0].labels); // nombres nuevos de respuestas (Editar textos)
 
     const t = totals[0] || {};
     const stages = dropAuto(sortSteps(steps.filter((s) => +s.visitors)
@@ -53,7 +56,7 @@ export async function onRequest({ request, env }) {
         answered: +s.answered || 0, // personas que hicieron clic en alguna respuesta de este paso
         clicked: +s.clicked || 0, // respuesta o teléfono
         avgT: +s.avg_t || 0,
-        answers: labels.filter((l) => l.step === s.step).map((l) => ({ label: l.label, visitors: +l.visitors })),
+        answers: renameAnswers(s.step, labels.filter((l) => l.step === s.step).map((l) => ({ label: l.label, visitors: +l.visitors })), names),
       })), pairs[lander])); // orden y pantallas automáticas: ver lib/order.js
 
     return json({

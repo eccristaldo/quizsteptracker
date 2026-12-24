@@ -247,7 +247,7 @@ async function aiCreateModal() {
 async function openEditor(slug, tab, fresh) {
   if (view === 'editor' && ed && ed.slug !== slug && !leaveEditorOk()) return;
   setView('editor');
-  edTab = tab || 'config'; edDirty = false;
+  edTab = tab || 'config'; edDirty = false; te.step = '';
   $('main').innerHTML = `<div class="skeleton" style="height:60px;margin-bottom:22px;max-width:420px"></div><div class="skeleton" style="height:420px"></div>`;
   try {
     const [l] = await Promise.all([api('/builder?slug=' + encodeURIComponent(slug)), bDomains.domains.length && !fresh ? null : loadDomains()]);
@@ -288,7 +288,9 @@ function previewDoc(html) {
   return String(html || '').replace(/<script\b[^>]*\bsrc=["'][^"']*\/t\.js["'][^>]*>\s*<\/script>/gi, '') || '<p style="font-family:sans-serif;color:#94a3b8;text-align:center;margin-top:40%">Sin HTML todavía</p>';
 }
 function paintPreview() {
-  const f = $('edFrame'); if (f) f.srcdoc = previewDoc(ed.html);
+  const f = $('edFrame');
+  // En Configuración, con "Editar textos" activo, la vista previa es editable (ver text-edit.js)
+  if (f) f.srcdoc = (te.on && edTab === 'config' && String(ed.html || '').trim()) ? teFrameHtml() : previewDoc(ed.html);
   const s = $('edSteps'); if (s) s.innerHTML = stepsHTML(ed.html);
   const c = $('edDetect'); if (c) { const d = detect(ed.html); c.textContent = d.steps.length ? `✔ ${d.steps.length} pasos y ${d.calls} botón${d.calls === 1 ? '' : 'es'} de llamada detectados` : 'Sin pasos data-qt-step'; c.className = 'detect ' + (d.steps.length && d.calls ? 'ok' : 'warn'); }
 }
@@ -350,8 +352,9 @@ function renderConfigTab() {
       <div class="danger-row"><div><b>Eliminar lander</b><p>Borra la lander, su página y todos sus datos. Su URL deja de funcionar.</p></div><button class="btn danger" id="eDel">${ICON.trash}Eliminar</button></div>
     </div>
   </div><div>
-    <div class="card sticky"><div class="pv-bar"><h3>Vista previa</h3><div class="seg" id="pvSeg"><button class="on" data-w="mobile">Móvil</button><button data-w="desktop">Escritorio</button></div></div>
-      <div class="phone" id="pvWrap"><iframe id="edFrame" sandbox="allow-scripts allow-forms" title="Vista previa"></iframe></div>
+    <div class="card sticky"><div class="pv-bar"><div class="seg" id="pvMode"><button class="${te.on ? '' : 'on'}" data-m="view">Vista previa</button><button class="${te.on ? 'on' : ''}" data-m="edit">${ICON.pencil}Editar textos</button></div><div class="seg" id="pvSeg"><button class="on" data-w="mobile">Móvil</button><button data-w="desktop">Escritorio</button></div></div>
+      <div id="teBar" class="te-bar hidden"></div>
+      <div class="phone ${te.on ? 'editing' : ''}" id="pvWrap"><iframe id="edFrame" sandbox="allow-scripts allow-forms" title="Vista previa"></iframe></div>
       <div class="field" style="margin:18px 0 0"><label>Pasos que mide el tracker</label><div id="edSteps"></div></div>
       <p class="rep-help" style="margin:12px 0 0">Link de prueba${l.status === 'published' ? '' : ' (funciona al publicar)'}: <a href="${esc(testUrl)}" target="_blank" rel="noopener">${esc(testUrl.replace(/^https?:\/\//, ''))}</a></p>
     </div>
@@ -366,6 +369,8 @@ function renderConfigTab() {
   urlHelp();
   ['eName', 'eTag', 'epath', 'eHead', 'eBodyStart', 'eBodyEnd'].forEach((id) => $(id).addEventListener('input', () => { markDirty(); if (id === 'epath') urlHelp(); }));
   $('edom').onchange = () => { markDirty(); urlHelp(); };
+  $('pvMode').querySelectorAll('button').forEach((b) => b.onclick = () => teSetMode(b.dataset.m === 'edit'));
+  teBindBar();
   $('pvSeg').querySelectorAll('button').forEach((b) => b.onclick = () => {
     $('pvSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     $('pvWrap').classList.toggle('desktop', b.dataset.w === 'desktop');
@@ -420,7 +425,7 @@ async function aiEdit() {
 async function saveEditor(status) {
   collect();
   const body = { name: ed.name, tag: ed.tag, domain: ed.domain || '', path: ed.path || '', html: ed.html || '',
-    head_code: ed.head_code || '', body_start: ed.body_start || '', body_end: ed.body_end || '', ai: !!ed.ai };
+    head_code: ed.head_code || '', body_start: ed.body_start || '', body_end: ed.body_end || '', ai: !!ed.ai, labels: ed.labels || {} };
   if (status) body.status = status;
   try {
     const l = await api('/builder?slug=' + encodeURIComponent(ed.slug), { method: 'PUT', body: JSON.stringify(body) });
