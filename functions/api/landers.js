@@ -1,12 +1,7 @@
 // Lista, crea, edita (PATCH ?slug=X {name, tag}) y borra landers (DELETE ?only=data borra solo los eventos)
 import { all, batch } from '../../lib/db.js';
 import { json, readBody, checkAuth } from '../../lib/http.js';
-
-function slugify(name) {
-  const base = String(name).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'lander';
-  return `${base}-${Math.random().toString(36).slice(2, 6)}`;
-}
+import { slugify } from '../../lib/slug.js';
 
 export async function onRequest({ request, env }) {
   const denied = checkAuth(request, env);
@@ -14,15 +9,15 @@ export async function onRequest({ request, env }) {
   try {
     if (request.method === 'GET') {
       const rows = await all(env, `
-        SELECT l.slug, l.name, l.created_at, l.tag,
+        SELECT l.slug, l.name, l.created_at, l.tag, l.built,
           COUNT(DISTINCT CASE WHEN e.type = 'view' THEN e.vid END) AS visits,
           COUNT(DISTINCT CASE WHEN e.type = 'call' THEN e.vid END) AS calls
         FROM landers l
         LEFT JOIN events e ON e.lander = l.slug
           AND e.ts > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-7 days')
-        GROUP BY l.slug, l.name, l.created_at, l.tag
+        GROUP BY l.slug, l.name, l.created_at, l.tag, l.built
         ORDER BY l.created_at DESC`);
-      return json(rows.map((r) => ({ ...r, visits: +r.visits, calls: +r.calls })));
+      return json(rows.map((r) => ({ ...r, built: !!r.built, visits: +r.visits, calls: +r.calls })));
     }
     if (request.method === 'POST') {
       const b = await readBody(request);
