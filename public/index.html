@@ -457,6 +457,7 @@
   .ve-link{border:0;background:none;color:var(--brand-ink);font:inherit;font-size:12px;font-weight:600;padding:0;margin-top:10px;cursor:pointer;text-align:left}
   .ve-link:hover{text-decoration:underline}
   .ve-field{display:block;margin-top:10px}
+  .ve-fkind{margin:8px 0 4px;display:inline-flex}.ve-warn{margin:10px 14px 0}
   .ve-field span{display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:4px}
   .ve-thumb{background:var(--line2);border-radius:10px;padding:8px;margin-bottom:8px;text-align:center}
   .ve-thumb img{max-width:100%;max-height:120px;border-radius:6px}
@@ -637,7 +638,7 @@ function renderList() {
     <div class="lander-item ${current === l.slug ? 'active' : ''}" data-slug="${esc(l.slug)}" title="${esc(l.name)}">
       <div class="avatar" style="background:${colorFor(l.slug)}">${esc(initials(l.name))}</div>
       <div class="meta"><b>${esc(l.name)}</b>
-        ${l.tag ? `<i class="side-tag">${esc(l.tag)}</i>` : ''}<small><span>${fmt(l.visits)} visitas</span><span>${fmt(l.calls)} llamar${l.visits ? ' · ' + pctTxt(pct(l.calls, l.visits)) : ''}</span></small>
+        ${l.tag ? `<i class="side-tag">${esc(l.tag)}</i>` : ''}<small><span>${fmt(l.visits)} visitas</span><span>${fmt(l.calls)} llamar/CTA${l.visits ? ' · ' + pctTxt(pct(l.calls, l.visits)) : ''}</span></small>
       </div>
     </div>`).join('') : '<p class="side-empty">Todavía no hay landers.</p>';
   document.querySelectorAll('.lander-item').forEach((el) => el.onclick = () => select(el.dataset.slug));
@@ -667,12 +668,12 @@ function renderWelcome() {
   $('main').innerHTML = `<div class="hero">
     <div class="logo lg"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M3 4h18l-7 9v6l-4 2v-8z"/></svg></div>
     <h2>Crea tu primera lander</h2>
-    <p>Mide cuánta gente pasa por cada pregunta del quiz y cuántos hacen clic en llamar.</p>
+    <p>Mide cuánta gente pasa por cada pregunta del quiz y cuántos hacen clic en llamar o en el botón final (CTA).</p>
     <form id="heroForm"><input class="input" id="heroName" placeholder="Ej: Seguro auto – Quiz v2" maxlength="80"><button class="btn" type="submit">Crear lander</button></form>
     <div class="how">
       <div><span>1</span><b>Crea la lander</b>Ponle un nombre y obtienes su script.</div>
       <div><span>2</span><b>Pega el script</b>En el &lt;head&gt; de la página del quiz.</div>
-      <div><span>3</span><b>Mira el embudo</b>Visitas → cada paso → clic en llamar.</div>
+      <div><span>3</span><b>Mira el embudo</b>Visitas → cada paso → clic en llamar / CTA.</div>
     </div></div>`;
   $('heroForm').onsubmit = (e) => { e.preventDefault(); createLander($('heroName').value); };
   $('heroName').focus();
@@ -896,7 +897,7 @@ function trCell(t, top, tag = 'td') {
   if (v === null) return `<${tag}><span class="dash">—</span></${tag}>`;
   const win = top !== null && t.base >= MIN_BASE && v === top;
   // En la pantalla de llamada (la última de la lander) el % es clic en llamar
-  const what = t.call ? 'hicieron clic en llamar' : 'hicieron clic';
+  const what = t.call ? 'hicieron clic en llamar / CTA' : 'hicieron clic';
   const nn = t.call ? `<span class="nn call">${ICON.phone.replace(/width="16" height="16"/, 'width="12" height="12"')}${fmt(t.n)} de ${fmt(t.base)} ${what}</span>` : `<span class="nn">${fmt(t.n)} de ${fmt(t.base)} ${what}</span>`;
   return `<${tag} class="${win ? 'win' : ''}" title="De ${fmt(t.base)} que vieron «${esc(t.name)}», ${fmt(t.n)} ${what}">${`<span class="pp ${rateClass(v)}">${pctTxt(v)}</span>`}${nn}<span class="sn">${esc(t.name)}</span></${tag}>`;
 }
@@ -951,7 +952,7 @@ function editModal(l) {
 function repCSV(rows, maxSteps) {
   const head = ['Lander', 'Etiqueta', ...(repBy ? ['Campaña'] : []), 'Visitas'];
   for (let i = 0; i < maxSteps; i++) head.push(`${colTitle(i)} (pantalla)`, `${colTitle(i)} vieron`, `${colTitle(i)} hicieron clic`, colTitle(i));
-  head.push('Clic en llamar / CTA', 'Conversión (clic llamar / visitas)');
+  head.push('Clic en llamar / CTA', 'Conversión (clic llamar o CTA / visitas)');
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const P = (t) => { const v = trPct(t); return v === null ? '' : pctTxt(v); };
   const lines = [head.map(q).join(',')];
@@ -1015,9 +1016,9 @@ async function loadReport() {
           <button class="btn ghost icon" id="refresh" title="Actualizar">${ICON.refresh}</button>
         </div>
       </div>
-      <p class="rep-help"><b>CTR de cada paso</b> = de las personas que lo vieron, el % que hizo clic (Pregunta: respondió · Último paso: clic en llamar). Paso 1 es la primera pregunta; las pantallas sin botones, como «Cargando», no cuentan. Se compara por posición (paso 1, 2, 3…), aunque las landers tengan distinta cantidad de preguntas. <span class="win-key">★ Verde</span> = la mejor de esa columna. Marca hasta <b>3 landers</b> para compararlas lado a lado.</p>
+      <p class="rep-help"><b>CTR de cada paso</b> = de las personas que lo vieron, el % que hizo clic (Pregunta: respondió · Último paso: clic en llamar o CTA). Paso 1 es la primera pregunta; las pantallas sin botones, como «Cargando», no cuentan. Se compara por posición (paso 1, 2, 3…), aunque las landers tengan distinta cantidad de preguntas. <span class="win-key">★ Verde</span> = la mejor de esa columna. Marca hasta <b>3 landers</b> para compararlas lado a lado.</p>
       <div class="rep-wrap"><table class="rep">
-        <thead><tr><th class="ck"></th>${th('name', 'Lander')}${th('tag', 'Etiqueta')}${th('visitors', 'Visitas', 'Visitantes únicos')}${Array.from({ length: maxSteps }, (_, i) => th('t' + i, colTitle(i), 'De los que vieron este paso, % que hizo clic en una respuesta (o en llamar)')).join('')}${th('calls', 'Clic en llamar / CTA', 'Personas únicas que tocaron el teléfono')}${th('conv', 'Conversión', 'Clic en llamar ÷ visitas')}</tr></thead>
+        <thead><tr><th class="ck"></th>${th('name', 'Lander')}${th('tag', 'Etiqueta')}${th('visitors', 'Visitas', 'Visitantes únicos')}${Array.from({ length: maxSteps }, (_, i) => th('t' + i, colTitle(i), 'De los que vieron este paso, % que hizo clic en una respuesta (o en llamar / CTA)')).join('')}${th('calls', 'Clic en llamar / CTA', 'Personas únicas que tocaron el teléfono o el botón CTA final')}${th('conv', 'Conversión', 'Clic en llamar / CTA ÷ visitas')}</tr></thead>
         <tbody>${body}</tbody>
       </table></div>
       ${compareKeys.length ? `<div class="cmp-bar"><span><b>${compareKeys.length}</b> de 3 elegidas para comparar</span><span style="display:flex;gap:8px"><button class="btn ghost" id="cmpClear">Limpiar</button><button class="btn" id="cmpGo" ${compareKeys.length < 2 ? 'disabled title="Elige al menos 2"' : ''}>Comparar ${compareKeys.length}</button></span></div>` : ''}`;
@@ -1092,12 +1093,12 @@ async function loadCompare() {
           <tr class="sec"><td colspan="${n + 1}">Resumen</td></tr>
           ${plainRow('Visitas', 'visitantes únicos', rows.map((r) => r.visitors), fmt, false)}
           ${plainRow('Clic en llamar / CTA', 'personas únicas', rows.map((r) => r.calls), fmt, false)}
-          ${plainRow('Conversión', 'clic en llamar ÷ visitas', rows.map((r) => r.visitors >= MIN_BASE ? pct(r.calls, r.visitors) : null), pctTxt, true)}
+          ${plainRow('Conversión', 'clic llamar / CTA ÷ visitas', rows.map((r) => r.visitors >= MIN_BASE ? pct(r.calls, r.visitors) : null), pctTxt, true)}
           <tr class="sec"><td colspan="${n + 1}">CTR de cada paso</td></tr>
           ${stepRows}
         </tbody>
       </table></div>
-      <p class="rep-help" style="margin-top:12px"><span class="win-key">★ Verde</span> = la mejor en esa fila (con al menos ${MIN_BASE} personas en el paso). Debajo de cada %: cuántas hicieron clic de cuántas vieron el paso, y su nombre. En el último paso de cada lander (la pantalla de llamada), el % es <b>clic en llamar</b>.</p>`;
+      <p class="rep-help" style="margin-top:12px"><span class="win-key">★ Verde</span> = la mejor en esa fila (con al menos ${MIN_BASE} personas en el paso). Debajo de cada %: cuántas hicieron clic de cuántas vieron el paso, y su nombre. En el último paso de cada lander (la pantalla final), el % es <b>clic en llamar / CTA</b>.</p>`;
 
     $('back').onclick = showReport;
     main.querySelectorAll('#cmpRange button').forEach((b) => b.onclick = () => { range = b.dataset.r; loadCompare(); });

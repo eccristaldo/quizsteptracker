@@ -14,7 +14,9 @@
   function id(el) { return el ? el.getAttribute(A) : null; }
   function own(el) { for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.nodeValue.trim()) return true; return false; }
   function isStep(el) { return el.hasAttribute('data-qt-step') || !!el.querySelector('[data-qt-step]') || isScreen(el) || screens.some(function (x) { return el.contains(x); }); }
-  function hasTel(el) { return (el.matches('a[href^="tel:" i]') || !!el.querySelector('a[href^="tel:" i]')); }
+  // Botón final que cuenta la conversión: llamada (tel:) o CTA de lead gen (data-qt-cta)
+  var FINAL = 'a[href^="tel:" i], [data-qt-cta]';
+  function hasTel(el) { return (el.matches(FINAL) || !!el.querySelector(FINAL)); }
 
   // Mismo numerado que veNumber() en visual-edit.js (los dos lados tienen que dar los mismos números)
   function number(el, n) {
@@ -65,6 +67,7 @@
     if (el.hasAttribute('data-qt-step')) return 'Pantalla: ' + el.getAttribute('data-qt-step');
     if (isScreen(el)) return 'Pantalla: ' + screenName(el);
     if (el.matches('a[href^="tel:" i]')) return 'Botón de llamada';
+    if (el.hasAttribute('data-qt-cta')) return 'Botón final (CTA)';
     return names[t] || (t === 'div' ? 'Bloque' : t);
   }
 
@@ -78,6 +81,7 @@
       id: id(el), qs: el.getAttribute('data-qs') || '', name: label(el), crumbs: crumbs,
       text: !!textRoot(el), img: el.tagName === 'IMG', src: el.tagName === 'IMG' ? el.getAttribute('src') : '', alt: el.getAttribute('alt') || '',
       step: isStep(el), tel: hasTel(el),
+      final: el.matches(FINAL) ? { kind: el.hasAttribute('data-qt-cta') ? 'cta' : 'call', href: el.getAttribute('href') || '' } : null,
       css: {
         'font-size': cs.fontSize, color: cs.color, 'background-color': cs.backgroundColor, 'text-align': cs.textAlign,
         'font-weight': cs.fontWeight, 'font-style': cs.fontStyle, 'text-decoration-line': cs.textDecorationLine,
@@ -287,11 +291,20 @@
     }
   }
 
+  // Botón final nuevo: llamada (tel:) o CTA de lead gen (data-qt-cta). Lo mismo arma visual-edit.js en la fuente.
+  var FINAL_STYLE = 'display:block;box-sizing:border-box;width:100%;max-width:420px;margin:16px auto;padding:16px 20px;background:#16a34a;color:#fff;text-align:center;font-weight:700;font-size:18px;border-radius:10px;text-decoration:none';
+  function setFinal(node, kind, href, label) {
+    node.setAttribute('href', href);
+    if (kind === 'cta') node.setAttribute('data-qt-cta', ''); else node.removeAttribute('data-qt-cta');
+    if (label != null) node.setAttribute('data-qt-label', label);
+  }
   function insert(m) {
-    var html = m.kind === 'img' ? '<img alt="" style="display:block;max-width:100%;height:auto;margin:12px auto">' : '<p style="margin:12px 0">Escribe tu texto aquí</p>';
+    var html = m.kind === 'img' ? '<img alt="" style="display:block;max-width:100%;height:auto;margin:12px auto">'
+      : m.kind === 'final' ? '<a style="' + FINAL_STYLE + '"></a>' : '<p style="margin:12px 0">Escribe tu texto aquí</p>';
     var t = document.createElement('template'); t.innerHTML = html;
     var node = t.content.firstElementChild;
     if (m.kind === 'img') { node.setAttribute('src', m.src); node.setAttribute('alt', m.alt || ''); }
+    if (m.kind === 'final') { setFinal(node, m.final, m.href, m.text); node.textContent = m.text; }
     var ref = sel, where = 'after';
     if (ref && (ref.hasAttribute('data-qt-step') || ref.tagName === 'BODY')) where = 'append';
     if (!ref) {
@@ -300,7 +313,7 @@
     }
     if (where === 'append') ref.appendChild(node); else ref.after(node);
     node.setAttribute(A, String(cfg.next++));
-    post({ op: 'insert', kind: m.kind, src: m.src || '', alt: m.alt || '', id: id(node), ref: ref === document.body ? 'body' : id(ref), where: where });
+    post({ op: 'insert', kind: m.kind, src: m.src || '', alt: m.alt || '', final: m.final || '', href: m.href || '', text: m.text || '', id: id(node), ref: ref === document.body ? 'body' : id(ref), where: where });
     select(node);
     if (m.kind === 'text') {
       startEdit(node); node.focus();
@@ -330,7 +343,6 @@
   function del() {
     if (!sel) return;
     if (isStep(sel)) return post({ toast: 'No se puede borrar una pantalla del quiz desde aquí (rompería los pasos). Usa la pestaña Código.' });
-    if (hasTel(sel)) return post({ toast: 'Este elemento tiene el botón de llamada. Para quitarlo usa la pestaña Código.' });
     stopEdit();
     var i = id(sel), el = sel;
     select(null);
@@ -426,6 +438,7 @@
     else if (m.cmd === 'fmt') fmt(m);
     else if (m.cmd === 'style') { if (sel) setStyle(sel, m.props, m.dev); }
     else if (m.cmd === 'attr') { if (sel && sel.tagName === 'IMG') { sel.setAttribute(m.name, m.value); post({ op: 'attr', id: id(sel), name: m.name, value: m.value }); refreshSel(); } }
+    else if (m.cmd === 'final') { if (sel && sel.matches(FINAL)) { setFinal(sel, m.kind, m.href); post({ op: 'final', id: id(sel), kind: m.kind, href: m.href }); tag.textContent = label(sel); refreshSel(); } }
     else if (m.cmd === 'insert') insert(m);
     else if (m.cmd === 'dup') dup();
     else if (m.cmd === 'del') del();
