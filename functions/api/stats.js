@@ -2,6 +2,7 @@
 import { all } from '../../lib/db.js';
 import { json, checkAuth } from '../../lib/http.js';
 import { renameAnswers, parseLabels } from '../../lib/labels.js';
+import { parseStepNames, stepSql, joinLabels } from '../../lib/steps.js';
 import { stepPairs, sortSteps, dropAuto } from '../../lib/order.js';
 
 export async function onRequest({ request, env }) {
@@ -25,28 +26,30 @@ export async function onRequest({ request, env }) {
   }
 
   try {
-    const [totals, steps, labels, campaigns, pairs, meta] = await Promise.all([
+    const [meta] = await all(env, `SELECT labels, step_names FROM landers WHERE slug = ?1`, [lander]);
+    const joined = parseStepNames(meta && meta.step_names); // pasos renombrados que se muestran juntos
+    const q = stepSql({ [lander]: joined }, params);
+    const [totals, steps, labels, campaigns, pairs] = await Promise.all([
       all(env, `SELECT
           COUNT(DISTINCT CASE WHEN type = 'view' THEN vid END) AS visitors,
           SUM(CASE WHEN type = 'view' THEN 1 ELSE 0 END) AS pageviews,
           COUNT(DISTINCT CASE WHEN type = 'call' THEN vid END) AS calls
         FROM events WHERE ${where}`, params),
       // Cada paso = personas que lo vieron o hicieron clic dentro de él
-      all(env, `SELECT step, COUNT(DISTINCT CASE WHEN type IN ('seen', 'click') THEN vid END) AS visitors,
+      all(env, `SELECT ${q.step} AS step, COUNT(DISTINCT CASE WHEN type IN ('seen', 'click') THEN vid END) AS visitors,
           AVG(CASE WHEN type IN ('seen', 'click') THEN t END) AS avg_t,
           COUNT(DISTINCT CASE WHEN type = 'click' THEN vid END) AS answered,
           COUNT(DISTINCT CASE WHEN type IN ('click', 'call') THEN vid END) AS clicked
         FROM events WHERE ${where} AND type IN ('seen', 'click', 'call') AND step IS NOT NULL
-        GROUP BY step`, params),
-      all(env, `SELECT step, label, COUNT(DISTINCT vid) AS visitors
+        GROUP BY ${q.step}`, q.params),
+      all(env, `SELECT ${q.step} AS step, label, COUNT(DISTINCT vid) AS visitors
         FROM events WHERE ${where} AND type = 'click' AND step IS NOT NULL
-        GROUP BY step, label ORDER BY visitors DESC`, params),
+        GROUP BY ${q.step}, label ORDER BY visitors DESC`, q.params),
       all(env, `SELECT DISTINCT COALESCE(campaign, '(sin campaña)') AS c
         FROM events WHERE lander = ?1 ORDER BY c LIMIT 100`, [lander]),
-      stepPairs(env, where, params),
-      all(env, `SELECT labels FROM landers WHERE slug = ?1`, [lander]).catch(() => []),
+      stepPairs(env, where, q.params, q.step),
     ]);
-    const names = parseLabels(meta[0] && meta[0].labels); // nombres nuevos de respuestas (Editar textos)
+    const names = joinLabels(parseLabels(meta && meta.labels), joined); // nombres nuevos de respuestas (Editar textos)
 
     const t = totals[0] || {};
     const stages = dropAuto(sortSteps(steps.filter((s) => +s.visitors)
@@ -64,6 +67,7 @@ export async function onRequest({ request, env }) {
       pageviews: +t.pageviews || 0,
       calls: +t.calls || 0,
       stages,
+      joined,
       campaigns: campaigns.map((c) => c.c),
     });
   } catch (err) {

@@ -23,6 +23,7 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 - `functions/api/domains.js`: dominios (GET, GET ?check=, POST, DELETE). Con `CF_API_TOKEN` los agrega al proyecto de Pages y crea el CNAME si el nombre no tiene registro (nunca pisa uno existente).
 - `functions/api/ai.js`: proxy de streaming a la Responses API de OpenAI (raw fetch, sin SDK por la regla de cero dependencias).
 - `lib/labels.js`: nombres de respuesta que se muestran en el embudo (`landers.labels` = JSON `{paso: {nombre_enviado: nombre_a_mostrar}}`).
+- `lib/steps.js`: pasos renombrados. `landers.step_names` = JSON `{paso_viejo: paso_que_se_muestra}`; `stats.js` y `report.js` los unen al leer (personas únicas, sin tocar `events`). Se edita con `PATCH /api/landers?slug=X` `{joinStep: {from, to}}` o `{splitStep: from}` (tarjeta "Unir pasos renombrados").
 - `lib/pages.js`: armar la página final (tracker + código extra), limpiar dominio/extensión.
 - `public/t.js`: script que se pega en cada lander. Manda eventos con sendBeacon (text/plain, sin preflight). Para ahorrar filas en D1, `seen`/`click`/`call` se mandan una sola vez por sesión del navegador (sessionStorage `qt_sent:*`) por tipo+paso+respuesta; `view` siempre se manda.
 - `public/_headers`: cache y CORS de t.js.
@@ -34,7 +35,7 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 - `lib/http.js`: helpers de respuesta y auth.
 
 ## Modelo de datos (SQLite / D1)
-- `landers(slug PK, name, created_at, tag, built, domain, path, html, head_code, body_start, body_end, status, ai, updated_at, labels)`
+- `landers(slug PK, name, created_at, tag, built, domain, path, html, head_code, body_start, body_end, status, ai, updated_at, labels, step_names)`
   - columnas después de `tag` = builder (agregadas con ALTER TABLE; `built=1` = creada en el builder; `status` draft|published; `path` sin "/" inicial, '' = raíz). Índice único `(domain, path)`.
 - `domains(name PK, status, detail JSON, created_at, checked_at)` (dominios del builder)
 - `assets(id PK, mime, data BLOB, bytes, created_at)` (imágenes del editor visual)

@@ -1,6 +1,7 @@
-// Lista, crea, edita (PATCH ?slug=X {name, tag}) y borra landers (DELETE ?only=data borra solo los eventos)
+// Lista, crea, edita (PATCH ?slug=X {name, tag, joinStep: {from, to}, splitStep: from}) y borra landers (DELETE ?only=data borra solo los eventos)
 import { all, batch } from '../../lib/db.js';
 import { json, readBody, checkAuth } from '../../lib/http.js';
+import { parseStepNames, joinStep, splitStep } from '../../lib/steps.js';
 import { slugify } from '../../lib/slug.js';
 
 export async function onRequest({ request, env }) {
@@ -40,6 +41,15 @@ export async function onRequest({ request, env }) {
       }
       if ('tag' in b) {
         params.push(String(b.tag ?? '').trim().slice(0, 40) || null); sets.push(`tag = ?${params.length}`);
+      }
+      if (b.joinStep || b.splitStep) {
+        // Unir / separar pasos renombrados: solo cambia cómo se muestran (ver lib/steps.js)
+        const [l] = await all(env, `SELECT step_names FROM landers WHERE slug = ?1`, [slug]);
+        if (!l) return json({ error: 'Esa lander no existe' }, 404);
+        const cur = parseStepNames(l.step_names);
+        const map = b.joinStep ? joinStep(cur, b.joinStep.from, b.joinStep.to) : splitStep(cur, b.splitStep);
+        if (!map) return json({ error: 'No se pueden unir esos pasos. Elige dos pasos distintos.' }, 400);
+        params.push(Object.keys(map).length ? JSON.stringify(map) : null); sets.push(`step_names = ?${params.length}`);
       }
       if (!sets.length) return json({ error: 'Nada para cambiar' }, 400);
       params.push(slug);

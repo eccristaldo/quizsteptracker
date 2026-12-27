@@ -154,6 +154,10 @@
 
   /* Zona de borrado */
   .danger-card{border-color:var(--danger-line2)}
+  .join-help{margin:0 0 12px;color:var(--muted);font-size:14px}
+  .join-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+  .join-form{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+  .join-form .input{flex:1 1 200px;min-width:0}
   .danger-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
   .card-head + .danger-row{border-top:none;padding-top:0}
   .danger-row:last-child{padding-bottom:0}
@@ -744,6 +748,36 @@ function funnelHTML(title, s, sub) {
   return `<div class="card funnel">${head}${thead}${html}</div>`;
 }
 
+// Unir pasos renombrados: mismo paso con dos nombres → una sola fila (los datos no cambian)
+function joinHTML(s) {
+  const names = s.stages.map((r) => r.name), joined = Object.entries(s.joined || {});
+  if (names.length < 2 && !joined.length) return '';
+  const opts = (first) => `<option value="">${first}</option>${names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}`;
+  return `<div class="card" id="joinCard">
+    <div class="card-head"><h3>Unir pasos renombrados</h3><span class="sub">No borra ni cambia datos</span></div>
+    <p class="join-help">Si le cambiaste el nombre a un paso, aquí juntas el viejo y el nuevo en una sola fila. Quien pasó por los dos cuenta una vez.</p>
+    ${joined.map(([a, b], i) => `<div class="join-row"><span><b>${esc(a)}</b> se suma a <b>${esc(b)}</b></span><button class="btn ghost sm" data-split="${i}">Separar</button></div>`).join('')}
+    ${names.length < 2 ? '' : `<div class="join-form"><select id="joinFrom" class="input" aria-label="Nombre viejo">${opts('Nombre viejo…')}</select><span>se suma a</span><select id="joinTo" class="input" aria-label="Nombre que se queda">${opts('Nombre que se queda…')}</select><button class="btn" id="joinBtn">Unir</button></div>`}
+  </div>`;
+}
+function bindJoin(l, s) {
+  const card = $('joinCard');
+  if (!card) return;
+  const save = async (body, msg) => {
+    try {
+      await api('/landers?slug=' + encodeURIComponent(l.slug), { method: 'PATCH', body: JSON.stringify(body) });
+      await load(); toast(msg);
+    } catch (e) { if (e.message !== '401') toast(e.message, true); }
+  };
+  const old = Object.keys(s.joined || {});
+  card.querySelectorAll('[data-split]').forEach((b) => b.onclick = () => save({ splitStep: old[+b.dataset.split] }, 'Pasos separados'));
+  if ($('joinBtn')) $('joinBtn').onclick = () => {
+    const from = $('joinFrom').value, to = $('joinTo').value;
+    if (!from || !to || from === to) return toast('Elige dos pasos distintos.', true);
+    save({ joinStep: { from, to } }, 'Pasos unidos');
+  };
+}
+
 async function deleteData(l) {
   const ok = await confirmModal({
     tone: 'warn', icon: ICON.eraser, ok: 'Borrar datos',
@@ -813,6 +847,7 @@ async function load() {
         ${funnelHTML(s2 ? l.name : 'Embudo', s, `${rangeName}${campaign ? ' · ' + esc(campaign) : ''}`)}
         ${s2 ? funnelHTML(other.name, s2, rangeName) : ''}
       </div>
+      ${joinHTML(s)}
       ${l.built ? `<div class="card"><div class="card-head"><h3>Página de esta lander</h3><span class="sub">Hecha en el builder: el tracker ya está puesto</span></div><button class="btn" id="openBuilder">Abrir en el builder</button></div>` : `
       <div class="card">
         <div class="card-head"><h3>Script para esta lander</h3><span class="sub">Pégalo una sola vez</span></div>
@@ -841,6 +876,7 @@ async function load() {
     if ($('openBuilder')) $('openBuilder').onclick = () => openEditor(l.slug);
     if ($('copy')) $('copy').onclick = () => { navigator.clipboard.writeText(snippet); $('copy').innerHTML = ICON.check + '¡Copiado!'; setTimeout(() => { if ($('copy')) $('copy').innerHTML = ICON.copy + 'Copiar'; }, 1500); };
     $('tagBtn').onclick = $('editBtn').onclick = async () => { if (await editModal(l)) load(); };
+    bindJoin(l, s);
     $('clear').onclick = () => deleteData(l);
     $('del').onclick = () => deleteLander(l);
   } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
@@ -1108,7 +1144,7 @@ async function loadCompare() {
 }
 
 // Se actualiza solo cada 60 segundos (no mientras hay una ventana de confirmación abierta)
-setInterval(() => { if ((current || view !== 'lander') && !document.hidden && PASS && !document.querySelector('.overlay')) load(); }, 60000);
+setInterval(() => { if ((current || view !== 'lander') && !document.hidden && PASS && !document.querySelector('.overlay') && !($('joinFrom')?.value || $('joinTo')?.value)) load(); }, 60000);
 
 // Arranca cuando ya cargó builder.js
 // Barra de la izquierda: se puede esconder para tener más espacio (se recuerda en este navegador)

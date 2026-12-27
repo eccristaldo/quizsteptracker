@@ -2,6 +2,7 @@
 // (o por lander + campaña) con visitas, cada paso y clics en llamar.
 import { all } from '../../lib/db.js';
 import { json, checkAuth } from '../../lib/http.js';
+import { parseStepNames, stepSql } from '../../lib/steps.js';
 import { stepPairs, sortSteps, dropAuto } from '../../lib/order.js';
 
 export async function onRequest({ request, env }) {
@@ -19,22 +20,23 @@ export async function onRequest({ request, env }) {
   const camp = byCampaign ? `COALESCE(campaign, '(sin campaña)')` : `''`;
 
   try {
-    const [landers, totals, steps, pairs] = await Promise.all([
-      all(env, `SELECT slug, name, created_at, tag FROM landers ORDER BY created_at DESC`),
+    const landers = await all(env, `SELECT slug, name, created_at, tag, step_names FROM landers ORDER BY created_at DESC`);
+    const q = stepSql(Object.fromEntries(landers.map((l) => [l.slug, parseStepNames(l.step_names)])), params);
+    const [totals, steps, pairs] = await Promise.all([
       all(env, `SELECT lander, ${camp} AS campaign,
           COUNT(DISTINCT CASE WHEN type = 'view' THEN vid END) AS visitors,
           COUNT(DISTINCT CASE WHEN type = 'call' THEN vid END) AS calls
         FROM events WHERE ${where} GROUP BY lander, ${camp}`, params),
       // Cada paso: visitors = personas que lo vieron o hicieron clic dentro de él (igual que /api/stats);
       // clicked = personas que hicieron clic en algo de ese paso (una respuesta o el teléfono)
-      all(env, `SELECT lander, ${camp} AS campaign, step,
+      all(env, `SELECT lander, ${camp} AS campaign, ${q.step} AS step,
           COUNT(DISTINCT CASE WHEN type IN ('seen', 'click') THEN vid END) AS visitors,
           COUNT(DISTINCT CASE WHEN type IN ('click', 'call') THEN vid END) AS clicked,
           SUM(CASE WHEN type IN ('seen', 'click') THEN t END) AS sum_t,
           COUNT(CASE WHEN type IN ('seen', 'click') THEN t END) AS n_t
         FROM events WHERE ${where} AND type IN ('seen', 'click', 'call') AND step IS NOT NULL
-        GROUP BY lander, ${camp}, step`, params),
-      stepPairs(env, where, params),
+        GROUP BY lander, ${camp}, ${q.step}`, q.params),
+      stepPairs(env, where, q.params, q.step),
     ]);
 
     // Orden de los pasos por lander (toda la lander junta, así todas sus campañas muestran los
