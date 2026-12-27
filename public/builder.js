@@ -247,7 +247,7 @@ async function aiCreateModal() {
 async function openEditor(slug, tab, fresh) {
   if (view === 'editor' && ed && ed.slug !== slug && !leaveEditorOk()) return;
   setView('editor');
-  edTab = tab || 'config'; edDirty = false; te.step = '';
+  edTab = tab || 'config'; edDirty = false; ve.step = ''; ve.undo = []; ve.redo = [];
   $('main').innerHTML = `<div class="skeleton" style="height:60px;margin-bottom:22px;max-width:420px"></div><div class="skeleton" style="height:420px"></div>`;
   try {
     const [l] = await Promise.all([api('/builder?slug=' + encodeURIComponent(slug)), bDomains.domains.length && !fresh ? null : loadDomains()]);
@@ -289,8 +289,7 @@ function previewDoc(html) {
 }
 function paintPreview() {
   const f = $('edFrame');
-  // En Configuración, con "Editar textos" activo, la vista previa es editable (ver text-edit.js)
-  if (f) f.srcdoc = (te.on && edTab === 'config' && String(ed.html || '').trim()) ? teFrameHtml() : previewDoc(ed.html);
+  if (f) f.srcdoc = previewDoc(ed.html);
   const s = $('edSteps'); if (s) s.innerHTML = stepsHTML(ed.html);
   const c = $('edDetect'); if (c) { const d = detect(ed.html); c.textContent = d.steps.length ? `✔ ${d.steps.length} pasos y ${d.calls} botón${d.calls === 1 ? '' : 'es'} de llamada detectados` : 'Sin pasos data-qt-step'; c.className = 'detect ' + (d.steps.length && d.calls ? 'ok' : 'warn'); }
 }
@@ -309,18 +308,19 @@ function renderEditor() {
         <button class="btn ${pub ? 'warn' : ''}" id="edPub">${pub ? 'Despublicar' : 'Publicar'}</button>
       </div>
     </div>
-    <div class="tabs"><a data-t="config" class="${edTab === 'config' ? 'on' : ''}">Configuración</a><a data-t="code" class="${edTab === 'code' ? 'on' : ''}">${BICON.code}Código</a><a data-t="funnel">Embudo</a></div>
+    <div class="tabs"><a data-t="config" class="${edTab === 'config' ? 'on' : ''}">Configuración</a><a data-t="visual" class="${edTab === 'visual' ? 'on' : ''}">${ICON.pencil}Editor visual</a><a data-t="code" class="${edTab === 'code' ? 'on' : ''}">${BICON.code}Código</a><a data-t="funnel">Embudo</a></div>
     <div id="edBody"></div>`;
   $('edBack').onclick = showBuilder;
   $('edDup').onclick = async () => { if (edDirty && !(await saveEditor())) return; duplicateLander(l.slug); };
   $('edSave').onclick = () => saveEditor();
   $('edPub').onclick = () => saveEditor(pub ? 'draft' : 'published');
-  main.querySelectorAll('.tabs a').forEach((a) => a.onclick = () => {
+  main.querySelectorAll('.tabs a').forEach((a) => a.onclick = async () => {
+    await veFlush();
     collect();
     if (a.dataset.t === 'funnel') { if (leaveEditorOk()) { edDirty = false; select(l.slug); } return; }
     edTab = a.dataset.t; renderEditor(); if (edDirty) markDirty();
   });
-  if (edTab === 'code') renderCodeTab(); else renderConfigTab();
+  if (edTab === 'code') renderCodeTab(); else if (edTab === 'visual') renderVisualTab(); else renderConfigTab();
 }
 
 function renderConfigTab() {
@@ -352,9 +352,8 @@ function renderConfigTab() {
       <div class="danger-row"><div><b>Eliminar lander</b><p>Borra la lander, su página y todos sus datos. Su URL deja de funcionar.</p></div><button class="btn danger" id="eDel">${ICON.trash}Eliminar</button></div>
     </div>
   </div><div>
-    <div class="card sticky"><div class="pv-bar"><div class="seg" id="pvMode"><button class="${te.on ? '' : 'on'}" data-m="view">Vista previa</button><button class="${te.on ? 'on' : ''}" data-m="edit">${ICON.pencil}Editar textos</button></div><div class="seg" id="pvSeg"><button class="on" data-w="mobile">Móvil</button><button data-w="desktop">Escritorio</button></div></div>
-      <div id="teBar" class="te-bar hidden"></div>
-      <div class="phone ${te.on ? 'editing' : ''}" id="pvWrap"><iframe id="edFrame" sandbox="allow-scripts allow-forms" title="Vista previa"></iframe></div>
+    <div class="card sticky"><div class="pv-bar"><button class="btn sm" id="eVisual">${ICON.pencil}Editar en el editor visual</button><div class="seg" id="pvSeg"><button class="on" data-w="mobile">Móvil</button><button data-w="desktop">Escritorio</button></div></div>
+      <div class="phone" id="pvWrap"><iframe id="edFrame" sandbox="allow-scripts allow-forms" title="Vista previa"></iframe></div>
       <div class="field" style="margin:18px 0 0"><label>Pasos que mide el tracker</label><div id="edSteps"></div></div>
       <p class="rep-help" style="margin:12px 0 0">Link de prueba${l.status === 'published' ? '' : ' (funciona al publicar)'}: <a href="${esc(testUrl)}" target="_blank" rel="noopener">${esc(testUrl.replace(/^https?:\/\//, ''))}</a></p>
     </div>
@@ -369,8 +368,7 @@ function renderConfigTab() {
   urlHelp();
   ['eName', 'eTag', 'epath', 'eHead', 'eBodyStart', 'eBodyEnd'].forEach((id) => $(id).addEventListener('input', () => { markDirty(); if (id === 'epath') urlHelp(); }));
   $('edom').onchange = () => { markDirty(); urlHelp(); };
-  $('pvMode').querySelectorAll('button').forEach((b) => b.onclick = () => teSetMode(b.dataset.m === 'edit'));
-  teBindBar();
+  $('eVisual').onclick = () => { collect(); edTab = 'visual'; renderEditor(); if (edDirty) markDirty(); };
   $('pvSeg').querySelectorAll('button').forEach((b) => b.onclick = () => {
     $('pvSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     $('pvWrap').classList.toggle('desktop', b.dataset.w === 'desktop');
@@ -423,6 +421,7 @@ async function aiEdit() {
 }
 
 async function saveEditor(status) {
+  await veFlush();
   collect();
   const body = { name: ed.name, tag: ed.tag, domain: ed.domain || '', path: ed.path || '', html: ed.html || '',
     head_code: ed.head_code || '', body_start: ed.body_start || '', body_end: ed.body_end || '', ai: !!ed.ai, labels: ed.labels || {} };
@@ -431,7 +430,9 @@ async function saveEditor(status) {
     const l = await api('/builder?slug=' + encodeURIComponent(ed.slug), { method: 'PUT', body: JSON.stringify(body) });
     ed = l; edDirty = false;
     landers = await api('/landers'); renderList();
-    renderEditor();
+    // En el editor visual no se recarga la vista previa al guardar (no pierdes lo que tenías seleccionado)
+    if (edTab === 'visual' && !status) { $('edState').textContent = l.status === 'published' ? 'publicada' : 'borrador'; $('edSave').disabled = true; }
+    else renderEditor();
     if (status === 'published') {
       const dom = bDomains.domains.find((x) => x.name === l.domain);
       toast(!l.domain ? 'Publicada en el link de prueba. Ponle un dominio para usarla en campañas.' :
