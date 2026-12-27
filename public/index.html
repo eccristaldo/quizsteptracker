@@ -375,7 +375,7 @@ function rateClass(v) { return v >= 60 ? 'good' : v >= 30 ? 'mid' : 'bad'; }
 function funnelHTML(title, s, sub) {
   const head = `<div class="card-head"><h3>${esc(title)}</h3><span class="sub">${sub || ''}</span></div>`;
   if (!s.visitors) return `<div class="card funnel">${head}<div class="empty"><div class="ico">${ICON.chart}</div><b>Sin visitas en este periodo</b>Cuando llegue tráfico con el script puesto, el embudo aparece aquí.</div></div>`;
-  const rows = [{ name: 'Visitas', visitors: s.visitors, answers: [] }, ...s.stages, { name: 'Clic en llamar', visitors: s.calls, answers: [], call: true }];
+  const rows = [{ name: 'Visitas', visitors: s.visitors, answers: [] }, ...s.stages, { name: 'Clic final (llamar / CTA)', visitors: s.calls, answers: [], call: true }];
   const html = rows.map((r, i) => {
     const prev = i ? rows[i - 1].visitors : r.visitors;
     const fromPrev = pct(r.visitors, prev), fromTotal = pct(r.visitors, s.visitors);
@@ -450,7 +450,7 @@ async function load() {
       <div class="kpis">
         <div class="kpi"><div class="kpi-top"><span class="kpi-ico" style="background:var(--brand-soft);color:var(--brand-ink)">${ICON.users}</span>Visitantes</div><b>${fmt(s.visitors)}</b><span class="hint">únicos · ${rangeName}</span></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-ico" style="background:#e0f2fe;color:#0369a1">${ICON.eye}</span>Páginas vistas</div><b>${fmt(s.pageviews)}</b><span class="hint">${s.visitors ? (s.pageviews / s.visitors).toLocaleString('es', { maximumFractionDigits: 1 }) + ' por visitante' : '—'}</span></div>
-        <div class="kpi"><div class="kpi-top"><span class="kpi-ico" style="background:var(--green-soft);color:#047857">${ICON.phone}</span>Clics en llamar</div><b>${fmt(s.calls)}</b><span class="hint">personas únicas</span></div>
+        <div class="kpi"><div class="kpi-top"><span class="kpi-ico" style="background:var(--green-soft);color:#047857">${ICON.phone}</span>Clics finales (llamar / CTA)</div><b>${fmt(s.calls)}</b><span class="hint">personas únicas</span></div>
         <div class="kpi"><div class="kpi-top"><span class="kpi-ico" style="background:var(--amber-soft);color:#b45309">${ICON.trend}</span>Conversión a llamada</div><b>${pctTxt(conv)}</b><span class="hint">de visitantes a clic</span></div>
       </div>
       <div class="funnels ${s2 ? 'two' : ''}">

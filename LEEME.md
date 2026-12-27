@@ -37,5 +37,5 @@ Si algo sale mal: **Deployments** → elige uno anterior → **Rollback**.
    - `data-qt-label="Sí"` en cada botón de respuesta.
 4. Para no contarte a ti mismo: abre la lander una vez con `?qt_ignore=1` (se recuerda en ese navegador). `?qt_ignore=0` lo desactiva.
 
-Qué cuenta solo: visitas, clics en botones/links, clics en links `tel:` (aunque Ringba cambie el número) y `utm_campaign` de la URL para filtrar por campaña.
+Qué cuenta solo: visitas, clics en botones/links, clics en links `tel:` (aunque Ringba cambie el número) clics en el botón con `data-qt-cta` (CTA final de landers lead gen, cuenta igual que una llamada) y `utm_campaign` de la URL para filtrar por campaña.
 Qué NO cuenta: llamadas reales conectadas (eso sigue en Ringba → ClickFlare).

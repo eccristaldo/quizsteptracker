@@ -3,6 +3,7 @@
    Opcional en el HTML:
      data-qt-step="Pregunta 1"  → marca un paso (panel/sección). Se cuenta cuando se ve en pantalla.
      data-qt-label="Sí"          → nombre limpio para un botón.
+     data-qt-cta                 → el botón final (lead gen, no tel:) cuenta como conversión, igual que un tel:.
    Para no contarte a ti mismo: abre la lander una vez con ?qt_ignore=1 (y ?qt_ignore=0 para volver). */
 (function () {
   var s = document.currentScript;
@@ -57,7 +58,8 @@
     var el = e.target && e.target.closest && e.target.closest('a,button,[role=button],input[type=submit],input[type=button],[data-qt-label]');
     if (!el) return;
     var href = el.getAttribute('href') || '';
-    send(/^tel:/i.test(href) ? 'call' : 'click', stepOf(el), labelOf(el));
+    var conv = /^tel:/i.test(href) || el.hasAttribute('data-qt-cta');
+    send(conv ? 'call' : 'click', stepOf(el), labelOf(el));
   }, true);
 
   // Pasos vistos en pantalla

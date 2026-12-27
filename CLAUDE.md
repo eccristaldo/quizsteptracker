@@ -34,6 +34,7 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 - `data-qt-step="Pregunta 1"` en cada panel/paso (nombre único). Los pasos ocultos deben usar display:none.
 - `data-qt-label="Sí"` en botones de respuesta.
 - Links `tel:` cuentan como `call` aunque Ringba cambie el número.
+- `data-qt-cta` en el botón final de landers lead gen (sin `tel:`) también lo cuenta como `call` (conversión).
 - `?qt_ignore=1` en la URL excluye ese navegador del tracking; `?qt_ignore=0` lo reactiva.
 - `utm_campaign` (o `campaign`) de la URL se guarda como campaña.
 
