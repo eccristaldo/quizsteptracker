@@ -5,7 +5,7 @@
 // - La vista previa es una copia SIN los scripts de la lander (no avanza de paso, no cuenta visitas)
 //   con el mismo numerado y el script /ve-frame.js, que maneja el mouse y avisa cada cambio.
 // - Cada cambio (texto, mover, insertar, duplicar, borrar, estilo) se repite en la fuente y se vuelve
-//   a armar el HTML. Los atributos del tracker (data-qt-step, data-qt-label, data-qt-cta, href tel:) no se tocan.
+//   a armar el HTML. Los atributos del tracker (data-qt-step, data-qt-label) no se tocan; el botón final (tel: o data-qt-cta) se puede agregar, cambiar y borrar.
 // - Tamaños y espacios se guardan por dispositivo; colores y formato, para los dos. Van en un
 //   <style id="ve-css" data-rules="{…}"> dentro del <head>, con selectores [data-qs="…"] y !important:
 //     a = los dos · m = móvil (hasta 767px) · d = escritorio (768px o más)
@@ -26,6 +26,7 @@ function veNumber(el, n) {
   if (t !== 'SVG') for (const c of el.children) n = veNumber(c, n);
   return n;
 }
+const VE_FINAL = 'a[href^="tel:" i], [data-qt-cta]'; // botón final que cuenta la conversión
 const veById = (id) => (id === 'body' ? ve.doc.body : ve.doc.querySelector(`[data-ve="${String(id).replace(/[^0-9]/g, '')}"]`));
 
 function veLoad() {
@@ -71,6 +72,7 @@ function veSave() {
   const root = doc.documentElement.cloneNode(true);
   root.querySelectorAll('[data-ve]').forEach((el) => el.removeAttribute('data-ve'));
   ed.html = (ve.doctype ? '<!DOCTYPE html>\n' : '') + root.outerHTML;
+  veWarnFinal();
   markDirty();
 }
 
@@ -91,7 +93,7 @@ function veRestore(from, to) {
   ed.html = s.html; ed.labels = JSON.parse(s.labels);
   ve.lastSnap = null;
   markDirty();
-  veLoad(); vePaint(); veRenderPanel();
+  veLoad(); vePaint(); veRenderPanel(); veWarnFinal();
 }
 const veUndo = () => veRestore(ve.undo, ve.redo);
 const veRedo = () => veRestore(ve.redo, ve.undo);
@@ -184,6 +186,17 @@ function veSetRules(qs, dev, props) {
   if (!Object.keys(d).length) delete r[dev];
   if (!Object.keys(r).length) delete ve.rules[qs];
 }
+// Link del botón final: tel: con un número, https://… o #ancla (nada de javascript:)
+function veSafeHref(kind, href) {
+  const h = String(href || '').trim();
+  if (kind === 'call') return /^tel:\+?[0-9][0-9\s().-]{2,24}$/i.test(h) ? h.replace(/\s+/g, '') : '';
+  return /^(https?:\/\/[^\s"'<>]+|#[\w-]*)$/i.test(h) ? h : '';
+}
+const VE_FINAL_STYLE = 'display:block;box-sizing:border-box;width:100%;max-width:420px;margin:16px auto;padding:16px 20px;background:#16a34a;color:#fff;text-align:center;font-weight:700;font-size:18px;border-radius:10px;text-decoration:none';
+function veSetFinal(el, kind, href) {
+  el.setAttribute('href', href);
+  if (kind === 'cta') el.setAttribute('data-qt-cta', ''); else el.removeAttribute('data-qt-cta');
+}
 function veSafeSrc(src) { return /^(https:\/\/|\/img\/)[^\s"'<>]+$/i.test(String(src || '')) ? String(src) : ''; }
 
 function veApply(m) {
@@ -229,6 +242,14 @@ function veApply(m) {
       node = doc.createElement('img');
       node.setAttribute('src', src); node.setAttribute('alt', String(m.alt || '').slice(0, 200));
       node.setAttribute('style', 'display:block;max-width:100%;height:auto;margin:12px auto');
+    } else if (m.kind === 'final') {
+      const kind = m.final === 'cta' ? 'cta' : 'call', href = veSafeHref(kind, m.href), text = String(m.text || '').trim().slice(0, 120);
+      if (!href || !text) return;
+      node = doc.createElement('a');
+      node.setAttribute('style', VE_FINAL_STYLE);
+      veSetFinal(node, kind, href);
+      node.setAttribute('data-qt-label', text);
+      node.textContent = text;
     } else {
       node = doc.createElement('p'); node.setAttribute('style', 'margin:12px 0'); node.textContent = 'Escribe tu texto aquí';
     }
@@ -253,12 +274,19 @@ function veApply(m) {
     veSend({ cmd: 'css', css: veCss(true) });
   } else if (m.op === 'del') {
     const el = veById(m.id);
-    if (!el || el.hasAttribute('data-qt-step') || el.querySelector('[data-qt-step], a[href^="tel:" i], [data-qt-cta]') || el.matches('a[href^="tel:" i], [data-qt-cta]')) return;
+    if (!el || el.hasAttribute('data-qt-step') || el.querySelector('[data-qt-step]')) return;
     // Pantallas sin data-qt-step (ej. la de carga): hermanas de un paso con la misma clase
     const sib = el.parentElement ? [...el.parentElement.children].find((x) => x.hasAttribute('data-qt-step')) : null;
     if (sib && sib.tagName === el.tagName && [...sib.classList].some((k) => el.classList.contains(k))) return;
     veSnap('del', m.id);
+    const hadFinal = el.matches(VE_FINAL) || !!el.querySelector(VE_FINAL);
     el.remove();
+    if (hadFinal && !doc.querySelector(VE_FINAL)) toast('Ojo: la lander quedó sin botón final, así que no se contarán conversiones. Agrega uno con "Botón final" o deshaz (Ctrl+Z).', true);
+  } else if (m.op === 'final') {
+    const el = veById(m.id), kind = m.kind === 'cta' ? 'cta' : 'call', href = veSafeHref(kind, m.href);
+    if (!el || !el.matches(VE_FINAL) || !href) return;
+    veSnap('final', m.id);
+    veSetFinal(el, kind, href);
   } else if (m.op === 'attr') {
     const el = veById(m.id);
     if (!el || el.tagName !== 'IMG' || !['src', 'alt'].includes(m.name)) return;
@@ -296,11 +324,13 @@ function renderVisualTab() {
       <div class="ve-tools">
         <button class="btn ghost sm" id="veAddImg">${VICON.image}Imagen</button>
         <button class="btn ghost sm" id="veAddText">${VICON.text}Texto</button>
+        <button class="btn ghost sm" id="veAddFinal" title="Botón de llamada o CTA que cuenta la conversión">${VICON.target}Botón final</button>
         <span class="ve-sep"></span>
         <button class="icon-btn" id="veUndo" title="Deshacer (Ctrl+Z)">${VICON.undo}</button>
         <button class="icon-btn" id="veRedo" title="Rehacer (Ctrl+Shift+Z)">${VICON.redo}</button>
       </div>
     </div>
+    <div class="warn-note ve-warn hidden" id="veWarn">⚠ Esta lander no tiene botón final, así que no se cuentan conversiones. Agrega uno con <b>Botón final</b>.</div>
     <div class="te-steps ve-steps ${steps.length ? '' : 'hidden'}"><span>Pantalla:</span><span id="veScreens"></span>
       <label class="te-hidden"><input type="checkbox" id="veHidden" ${ve.hidden ? 'checked' : ''}> Mostrar lo oculto</label></div>
     <div class="ve-main">
@@ -322,6 +352,12 @@ function renderVisualTab() {
   $('veRedo').onclick = veRedo;
   $('veAddImg').onclick = () => veImageModal((src, alt) => veSend({ cmd: 'insert', kind: 'img', src, alt }));
   $('veAddText').onclick = () => veSend({ cmd: 'insert', kind: 'text' });
+  $('veAddFinal').onclick = () => veFinalModal(null, (f) => veSend({ cmd: 'insert', kind: 'final', final: f.kind, href: f.href, text: f.text }));
+  veWarnFinal();
+}
+function veWarnFinal() {
+  const w = $('veWarn');
+  if (w) w.classList.toggle('hidden', !!(ve.doc && ve.doc.querySelector(VE_FINAL)));
 }
 
 // Selector de pantallas: lo arma la vista previa (incluye pantallas sin data-qt-step, como la de carga)
@@ -381,12 +417,16 @@ function veRenderPanel() {
       <button class="icon-btn" data-cmd="up" title="Subir">${VICON.up}</button>
       <button class="icon-btn" data-cmd="down" title="Bajar">${VICON.down}</button>
       <button class="icon-btn" data-cmd="dup" title="Duplicar" ${i.step ? 'disabled' : ''}>${ICON.copy}</button>
-      <button class="icon-btn danger" data-cmd="del" title="Eliminar" ${i.step || i.tel ? 'disabled' : ''}>${ICON.trash}</button>
+      <button class="icon-btn danger" data-cmd="del" title="Eliminar" ${i.step ? 'disabled' : ''}>${ICON.trash}</button>
     </div>
     ${i.img ? `<div class="ve-sec"><h4>Imagen</h4>
       <div class="ve-thumb"><img src="${esc(i.src)}" alt=""></div>
       <button class="btn ghost sm" id="veImgChange">${VICON.image}Cambiar imagen</button>
       <label class="ve-field"><span>Texto alternativo</span><input class="input" id="veAlt" maxlength="200" value="${esc(i.alt)}" placeholder="Describe la imagen"></label></div>` : ''}
+    ${i.final ? `<div class="ve-sec"><h4>Botón final <small>cuenta la conversión</small></h4>
+      <div class="seg ve-fkind"><button class="${i.final.kind === 'call' ? 'on' : ''}" data-fk="call">Llamada</button><button class="${i.final.kind === 'cta' ? 'on' : ''}" data-fk="cta">Link (CTA)</button></div>
+      <label class="ve-field"><span>${i.final.kind === 'call' ? 'Teléfono' : 'Link de la oferta'}</span><input class="input" id="veHref" value="${esc(i.final.kind === 'call' ? i.final.href.replace(/^tel:/i, '') : i.final.href)}" placeholder="${i.final.kind === 'call' ? '+18005550100' : 'https://…'}"></label>
+      <p class="ve-hint">${i.final.kind === 'call' ? 'Si Ringba cambia el número en la página, igual se cuenta la llamada.' : 'Si un script de la lander arma el link, puedes dejar #oferta.'}</p></div>` : ''}
     ${i.img ? '' : `<div class="ve-sec"><h4>Texto ${i.text ? '' : '<small>del bloque</small>'}</h4>
       <div class="ve-row">
         <button class="ve-fb ${bold ? 'on' : ''}" data-fmt="bold" title="Negrita (Ctrl+B)"><b>B</b></button>
@@ -407,7 +447,7 @@ function veRenderPanel() {
       <div class="ve-grid">${num('margin-top', 'Espacio arriba')}${num('margin-bottom', 'Espacio abajo')}${num('padding-top', 'Relleno arriba')}${num('padding-bottom', 'Relleno abajo')}${num('padding-left', 'Relleno lados')}${num('border-radius', 'Esquinas')}</div>
       <div class="ve-row ve-width"><label class="ve-num"><span>Ancho (px)</span><input type="number" min="20" max="2000" id="veWidth" value="${vePx(c.width)}"></label>
         <button class="chip" id="veWFull">Todo el ancho</button><button class="chip" id="veWAuto">Automático</button></div>
-      <label class="te-hidden ve-hide"><input type="checkbox" id="veHide" ${hiddenHere ? 'checked' : ''} ${i.step || i.tel ? 'disabled' : ''}> Ocultar en ${veDevName()}</label>
+      <label class="te-hidden ve-hide"><input type="checkbox" id="veHide" ${hiddenHere ? 'checked' : ''} ${i.step ? 'disabled' : ''}> Ocultar en ${veDevName()}</label>
       ${Object.keys(rule).length ? `<button class="ve-link" id="veReset">Quitar los cambios de tamaño y espacio en ${veDevName()}</button>` : ''}
     </div>`;
   p.querySelectorAll('[data-sel]').forEach((b) => b.onclick = () => veSend({ cmd: 'select', id: b.dataset.sel }));
@@ -425,10 +465,56 @@ function veRenderPanel() {
   $('veWAuto').onclick = () => style({ width: '', 'max-width': '', height: '' });
   $('veHide').onchange = (e) => style({ display: e.target.checked ? 'none' : '' });
   if ($('veReset')) $('veReset').onclick = () => style(Object.fromEntries(Object.keys(rule).map((k) => [k, ''])));
+  if (i.final) {
+    const setF = (kind, raw) => {
+      const href = veSafeHref(kind, kind === 'call' ? 'tel:' + String(raw).trim().replace(/^tel:/i, '') : String(raw).trim());
+      if (!href) return toast(kind === 'call' ? 'Escribe un teléfono válido, ej: +18005550100' : 'Escribe un link que empiece con https:// (o #oferta)', true);
+      veSend({ cmd: 'final', kind, href });
+    };
+    $('veHref').onchange = (e) => setF(i.final.kind, e.target.value);
+    p.querySelectorAll('[data-fk]').forEach((b) => b.onclick = () => {
+      if (b.dataset.fk === i.final.kind) return;
+      setF(b.dataset.fk, b.dataset.fk === 'call' ? '+18005550100' : '#oferta');
+    });
+  }
   if (i.img) {
     $('veImgChange').onclick = () => veImageModal((src) => veSend({ cmd: 'attr', name: 'src', value: src }));
     $('veAlt').onchange = (e) => veSend({ cmd: 'attr', name: 'alt', value: e.target.value });
   }
+}
+
+// ---------- Botón final ----------
+function veFinalModal(_, onOk) {
+  const ov = modalShell(`
+    <div class="m-ico" style="background:var(--brand-soft);color:var(--brand-ink)">${VICON.target}</div>
+    <h3>Agregar botón final</h3>
+    <p style="color:var(--muted)">Es el botón que cuenta la conversión en el embudo. Se agrega debajo de lo que tengas seleccionado.</p>
+    <div class="seg ve-fkind" id="veFk"><button class="on" data-fk="call">Llamada</button><button data-fk="cta">Link a la oferta (CTA)</button></div>
+    <label id="veFHrefL">Teléfono</label><input class="input" id="veFHref" placeholder="+18005550100" value="+18005550100">
+    <label>Texto del botón</label><input class="input" id="veFText" maxlength="120" value="Llamar ahora">
+    <p class="err hidden" id="veFErr" style="margin:12px 0 0"></p>
+    <div class="actions"><button class="btn ghost" data-a="no">Cancelar</button><button class="btn" data-a="ok">Agregar</button></div>`);
+  let kind = 'call';
+  const q = (s) => ov.querySelector(s);
+  q('[data-a=no]').onclick = () => ov.remove();
+  ov.querySelectorAll('[data-fk]').forEach((b) => b.onclick = () => {
+    kind = b.dataset.fk;
+    ov.querySelectorAll('[data-fk]').forEach((x) => x.classList.toggle('on', x === b));
+    q('#veFHrefL').textContent = kind === 'call' ? 'Teléfono' : 'Link de la oferta';
+    q('#veFHref').placeholder = kind === 'call' ? '+18005550100' : 'https://…';
+    q('#veFHref').value = kind === 'call' ? '+18005550100' : '';
+    q('#veFText').value = kind === 'call' ? 'Llamar ahora' : 'Ver si califico →';
+  });
+  q('[data-a=ok]').onclick = () => {
+    const raw = q('#veFHref').value.trim(), text = q('#veFText').value.trim();
+    const href = veSafeHref(kind, kind === 'call' ? 'tel:' + raw.replace(/^tel:/i, '') : (raw || '#oferta'));
+    const e = q('#veFErr');
+    const msg = !text ? 'Escribe el texto del botón.' : !href ? (kind === 'call' ? 'Escribe un teléfono válido, ej: +18005550100' : 'El link tiene que empezar con https:// (o déjalo vacío para usar #oferta).') : '';
+    e.textContent = msg; e.classList.toggle('hidden', !msg);
+    if (msg) return;
+    ov.remove();
+    onOk({ kind, href, text });
+  };
 }
 
 // ---------- Imágenes ----------
@@ -539,6 +625,7 @@ const VICON = (() => {
     desktop: s('<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>', 14),
     image: s('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>', 15),
     text: s('<path d="M4 7V5h16v2M9 19h6M12 5v14"/>', 15),
+    target: s('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', 15),
     undo: s('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
     redo: s('<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>'),
     up: s('<path d="M12 19V5M5 12l7-7 7 7"/>'),
