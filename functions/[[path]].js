@@ -4,6 +4,7 @@
 // Todo lo demás (dashboard, t.js, /api/*) sigue igual que antes.
 import { all } from '../lib/db.js';
 import { isDashboardHost, pathFromUrl, renderLander, notFoundPage } from '../lib/pages.js';
+import { IMG_TYPES } from '../lib/images.js';
 
 const COLS = `slug, html, head_code, body_start, body_end`;
 
@@ -26,6 +27,10 @@ export async function onRequest(context) {
 
   // El script del tracker se sirve en todos los dominios (así cada lander lo carga desde su propio dominio)
   if (url.pathname === '/t.js') return next();
+
+  // Imágenes subidas desde el editor visual: también en todos los dominios
+  const img = url.pathname.match(/^\/img\/([a-z0-9]{8,32})\.(webp|jpg|png|gif)$/);
+  if (img) return serveImage(context, img[1]);
 
   try {
     if (isDashboardHost(url.hostname, env)) {
@@ -53,5 +58,30 @@ export async function onRequest(context) {
   } catch (err) {
     console.error(err);
     return page(notFoundPage(), 500);
+  }
+}
+
+async function serveImage({ request, env, waitUntil }, id) {
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  if (cache) { const hit = await cache.match(request).catch(() => null); if (hit) return hit; }
+  try {
+    const [row] = await all(env, `SELECT mime, data FROM assets WHERE id = ?1`, [id]);
+    if (!row || !IMG_TYPES[row.mime]) return new Response('No existe esa imagen', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    const d = row.data;
+    const bytes = d instanceof ArrayBuffer ? new Uint8Array(d) : ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : Uint8Array.from(d || []);
+    const res = new Response(bytes, {
+      headers: {
+        'Content-Type': row.mime,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'",
+        'Access-Control-Allow-Origin': '*',
+      },
+    });
+    if (cache && request.method === 'GET') waitUntil(cache.put(request, res.clone()).catch(() => {}));
+    return res;
+  } catch (err) {
+    console.error(err);
+    return new Response('Error', { status: 500 });
   }
 }
