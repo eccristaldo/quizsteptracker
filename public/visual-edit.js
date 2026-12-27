@@ -304,7 +304,7 @@ function renderVisualTab() {
       <label class="te-hidden"><input type="checkbox" id="veHidden" ${ve.hidden ? 'checked' : ''}> Mostrar lo oculto</label></div>` : ''}
     <div class="ve-main">
       <div class="ve-canvas" id="veCanvas"><div class="ve-stage ${ve.device === 'd' ? 'desk' : ''}"><iframe id="veFrame" sandbox="allow-scripts allow-forms" title="Editor visual"></iframe></div></div>
-      <aside class="ve-panel" id="vePanel"></aside>
+      <div class="ve-panel" id="vePanel"></div>
     </div>
   </div>`;
   vePaint(); veRenderPanel();
