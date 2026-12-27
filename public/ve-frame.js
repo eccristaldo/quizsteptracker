@@ -14,7 +14,9 @@
   function id(el) { return el ? el.getAttribute(A) : null; }
   function own(el) { for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.nodeValue.trim()) return true; return false; }
   function isStep(el) { return el.hasAttribute('data-qt-step') || !!el.querySelector('[data-qt-step]') || isScreen(el) || screens.some(function (x) { return el.contains(x); }); }
-  function hasTel(el) { return (el.matches('a[href^="tel:" i]') || !!el.querySelector('a[href^="tel:" i]')); }
+  // Botón final que cuenta la conversión: llamada (tel:) o CTA de lead gen (data-qt-cta)
+  var FINAL = 'a[href^="tel:" i], [data-qt-cta]';
+  function hasTel(el) { return (el.matches(FINAL) || !!el.querySelector(FINAL)); }
 
   // Mismo numerado que veNumber() en visual-edit.js (los dos lados tienen que dar los mismos números)
   function number(el, n) {
@@ -65,6 +67,7 @@
     if (el.hasAttribute('data-qt-step')) return 'Pantalla: ' + el.getAttribute('data-qt-step');
     if (isScreen(el)) return 'Pantalla: ' + screenName(el);
     if (el.matches('a[href^="tel:" i]')) return 'Botón de llamada';
+    if (el.hasAttribute('data-qt-cta')) return 'Botón final (CTA)';
     return names[t] || (t === 'div' ? 'Bloque' : t);
   }
 
@@ -330,7 +333,7 @@
   function del() {
     if (!sel) return;
     if (isStep(sel)) return post({ toast: 'No se puede borrar una pantalla del quiz desde aquí (rompería los pasos). Usa la pestaña Código.' });
-    if (hasTel(sel)) return post({ toast: 'Este elemento tiene el botón de llamada. Para quitarlo usa la pestaña Código.' });
+    if (hasTel(sel)) return post({ toast: 'Este elemento tiene el botón final (llamar o CTA) que cuenta la conversión. Para quitarlo usa la pestaña Código.' });
     stopEdit();
     var i = id(sel), el = sel;
     select(null);

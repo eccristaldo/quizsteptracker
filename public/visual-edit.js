@@ -5,7 +5,7 @@
 // - La vista previa es una copia SIN los scripts de la lander (no avanza de paso, no cuenta visitas)
 //   con el mismo numerado y el script /ve-frame.js, que maneja el mouse y avisa cada cambio.
 // - Cada cambio (texto, mover, insertar, duplicar, borrar, estilo) se repite en la fuente y se vuelve
-//   a armar el HTML. Los atributos del tracker (data-qt-step, data-qt-label, href tel:) no se tocan.
+//   a armar el HTML. Los atributos del tracker (data-qt-step, data-qt-label, data-qt-cta, href tel:) no se tocan.
 // - Tamaños y espacios se guardan por dispositivo; colores y formato, para los dos. Van en un
 //   <style id="ve-css" data-rules="{…}"> dentro del <head>, con selectores [data-qs="…"] y !important:
 //     a = los dos · m = móvil (hasta 767px) · d = escritorio (768px o más)
@@ -253,7 +253,7 @@ function veApply(m) {
     veSend({ cmd: 'css', css: veCss(true) });
   } else if (m.op === 'del') {
     const el = veById(m.id);
-    if (!el || el.hasAttribute('data-qt-step') || el.querySelector('[data-qt-step], a[href^="tel:" i]') || el.matches('a[href^="tel:" i]')) return;
+    if (!el || el.hasAttribute('data-qt-step') || el.querySelector('[data-qt-step], a[href^="tel:" i], [data-qt-cta]') || el.matches('a[href^="tel:" i], [data-qt-cta]')) return;
     // Pantallas sin data-qt-step (ej. la de carga): hermanas de un paso con la misma clase
     const sib = el.parentElement ? [...el.parentElement.children].find((x) => x.hasAttribute('data-qt-step')) : null;
     if (sib && sib.tagName === el.tagName && [...sib.classList].some((k) => el.classList.contains(k))) return;
@@ -507,7 +507,7 @@ function veButtons(el) {
     step: veStepOf(b),
     sent: veNorm(b.getAttribute('data-qt-label')) || veNorm(b.textContent), // lo que manda t.js
     text: veShown(b.textContent),
-    tel: /^tel:/i.test(b.getAttribute('href') || ''),
+    tel: /^tel:/i.test(b.getAttribute('href') || '') || b.hasAttribute('data-qt-cta'), // el botón final no es una respuesta
   }));
 }
 

@@ -78,7 +78,7 @@ async function loadBuilder() {
         <div><h2>Builder de landers</h2><div class="id-pill"><span class="live"></span>${fmt(bLanders.length)} landers · ${fmt(nDom)} dominio${nDom === 1 ? '' : 's'}</div></div>
         <div class="filters"><button class="btn ghost" id="bPaste">${BICON.code}Pegar HTML</button><button class="btn" id="bAI">${BICON.spark}Crear con IA</button></div>
       </div>
-      ${bLanders.length ? `<div class="rep-wrap"><table class="rep blist"><thead><tr><th>Lander</th><th class="l">URL</th><th class="l">Estado</th><th>Visitas 7d</th><th>Clic en llamar</th><th>Editada</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${bLanders.length ? `<div class="rep-wrap"><table class="rep blist"><thead><tr><th>Lander</th><th class="l">URL</th><th class="l">Estado</th><th>Visitas 7d</th><th>Clic llamar / CTA</th><th>Editada</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="rep-help" style="margin-top:12px">Las landers publicadas aquí ya traen el tracker puesto: sus visitas y su embudo aparecen en el reporte como cualquier otra.</p>`
       : `<div class="card"><div class="empty"><div class="ico">${BICON.spark}</div><b>Todavía no hay landers en el builder</b>Crea una con IA describiendo la oferta, o pega el HTML de una que ya tengas.<div style="display:flex;gap:8px;justify-content:center;margin-top:16px"><button class="btn ghost" id="bPaste2">${BICON.code}Pegar HTML</button><button class="btn" id="bAI2">${BICON.spark}Crear con IA</button></div></div></div>`}
       ${nDom ? '' : `<p class="rep-help" style="margin-top:12px">Para publicar en tus dominios, primero agrégalos en <a href="#" id="goDom">Dominios</a>. Mientras tanto puedes probar cada lander en su link de prueba.</p>`}`;
@@ -207,6 +207,7 @@ async function aiCreateModal() {
     <p style="color:var(--muted)">Describe la oferta. La IA arma el quiz con los pasos y el tracking listos; después lo puedes editar.</p>
     <label>¿Qué quieres vender?</label>
     <textarea class="input" id="aPrompt" rows="4" placeholder="Ej: Quiz de Medicare en español para mayores de 64 en Florida. 3 preguntas: edad, si ya tiene Medicare A/B y código postal. Al final botón grande para llamar al +1 888 555 0142. Estilo confiable, azul y blanco."></textarea>
+    <p class="rep-help" style="margin:6px 0 0">¿Es lead gen y no llamada? Pon la URL de la oferta en vez del teléfono y la IA arma el botón final como CTA (<code>data-qt-cta</code>), que cuenta como conversión.</p>
     <div class="row2"><div><label>Nombre</label><input class="input" id="aName" maxlength="80" placeholder="Ej: Medicare Florida"></div>
       <div><label>Etiqueta (opcional)</label><input class="input" id="aTag" maxlength="40"></div></div>
     <div class="row2"><div><label>Basada en</label><select class="input full" id="aBase"><option value="">Ninguna (desde cero)</option>${bases.map((l) => `<option value="${esc(l.slug)}" ${best && best.slug === l.slug ? 'selected' : ''}>${esc(l.name)}${best && best.slug === l.slug ? ' (tu mejor CTR)' : ''}</option>`).join('')}</select></div>
@@ -274,13 +275,21 @@ function collect() {
 function detect(html) {
   const steps = [...String(html || '').matchAll(/data-qt-step\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]);
   const calls = (String(html || '').match(/href\s*=\s*["']tel:/gi) || []).length;
-  return { steps, calls };
+  const ctas = (String(html || '').match(/\sdata-qt-cta[\s=>]/gi) || []).length; // CTA final de landers lead gen
+  return { steps, calls, ctas };
+}
+// Texto del botón final: llamada (tel:) y/o CTA (data-qt-cta)
+function finalText({ calls, ctas }) {
+  const parts = [];
+  if (calls) parts.push(`${calls} botón${calls === 1 ? '' : 'es'} de llamada <code>tel:</code>`);
+  if (ctas) parts.push(`${ctas} botón${ctas === 1 ? '' : 'es'} CTA <code>data-qt-cta</code>`);
+  return parts.join(' · ');
 }
 function stepsHTML(html) {
-  const { steps, calls } = detect(html);
-  if (!steps.length) return `<p class="step-warn">No se encontraron pasos con <code class="k">data-qt-step</code>. El embudo solo mostrará visitas y clic en llamar.</p>`;
+  const d = detect(html), { steps } = d;
+  if (!steps.length) return `<p class="step-warn">No se encontraron pasos con <code class="k">data-qt-step</code>. El embudo solo mostrará visitas y clic final (llamar / CTA).</p>`;
   return `<div class="steps-mini">${steps.map((s, i) => `<div>${i + 1}. ${esc(s)} <code>data-qt-step</code></div>`).join('')}
-    <div class="call">${calls ? `${calls} botón${calls === 1 ? '' : 'es'} de llamada <code>tel:</code>` : '⚠ No hay ningún link tel: para contar los clics en llamar'}</div></div>`;
+    <div class="call">${finalText(d) || '⚠ No hay botón final para contar la conversión: un link <code>tel:</code> (llamada) o un botón con <code>data-qt-cta</code> (lead gen)'}</div></div>`;
 }
 
 // Vista previa aislada (sandbox): el código de la lander no puede tocar el dashboard y no cuenta visitas
@@ -291,7 +300,7 @@ function paintPreview() {
   const f = $('edFrame');
   if (f) f.srcdoc = previewDoc(ed.html);
   const s = $('edSteps'); if (s) s.innerHTML = stepsHTML(ed.html);
-  const c = $('edDetect'); if (c) { const d = detect(ed.html); c.textContent = d.steps.length ? `✔ ${d.steps.length} pasos y ${d.calls} botón${d.calls === 1 ? '' : 'es'} de llamada detectados` : 'Sin pasos data-qt-step'; c.className = 'detect ' + (d.steps.length && d.calls ? 'ok' : 'warn'); }
+  const c = $('edDetect'); if (c) { const d = detect(ed.html); c.textContent = d.steps.length ? `✔ ${d.steps.length} pasos y ${d.calls + d.ctas} botón${d.calls + d.ctas === 1 ? '' : 'es'} final${d.calls + d.ctas === 1 ? '' : 'es'} (llamar / CTA)` : 'Sin pasos data-qt-step'; c.className = 'detect ' + (d.steps.length && (d.calls || d.ctas) ? 'ok' : 'warn'); }
 }
 
 function renderEditor() {
