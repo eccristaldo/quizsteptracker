@@ -254,6 +254,9 @@ function veApply(m) {
   } else if (m.op === 'del') {
     const el = veById(m.id);
     if (!el || el.hasAttribute('data-qt-step') || el.querySelector('[data-qt-step], a[href^="tel:" i]') || el.matches('a[href^="tel:" i]')) return;
+    // Pantallas sin data-qt-step (ej. la de carga): hermanas de un paso con la misma clase
+    const sib = el.parentElement ? [...el.parentElement.children].find((x) => x.hasAttribute('data-qt-step')) : null;
+    if (sib && sib.tagName === el.tagName && [...sib.classList].some((k) => el.classList.contains(k))) return;
     veSnap('del', m.id);
     el.remove();
   } else if (m.op === 'attr') {
@@ -273,6 +276,7 @@ window.addEventListener('message', (e) => {
   const m = e.data || {};
   if (!m.ve) return;
   if (m.ready) { veSend({ cmd: 'init', next: ve.next, device: ve.device, step: ve.step, hidden: ve.hidden, css: veCss(true) }); return; }
+  if (m.screens) { ve.step = m.step; veRenderScreens(m.screens); return; }
   if ('sel' in m) { ve.info = m.sel; veRenderPanel(); return; }
   if (m.toast) { toast(m.toast, true); return; }
   if (m.flushed) { const r = ve.flushWait[m.flushed]; if (r) { delete ve.flushWait[m.flushed]; r(); } return; }
@@ -286,9 +290,6 @@ window.addEventListener('message', (e) => {
 function renderVisualTab() {
   veLoad();
   const { steps } = detect(ed.html);
-  if (ve.step && ve.step !== '*' && !steps.includes(ve.step)) ve.step = '';
-  if (!ve.step) ve.step = steps[0] || '';
-  const chips = steps.map((s, i) => `<button class="chip ${ve.step === s ? 'on' : ''}" data-step="${esc(s)}">${i + 1}. ${esc(s)}</button>`).join('');
   $('edBody').innerHTML = `<div class="ve">
     <div class="ve-top">
       <div class="seg" id="veDev"><button class="${ve.device === 'm' ? 'on' : ''}" data-d="m">${VICON.mobile}Móvil</button><button class="${ve.device === 'd' ? 'on' : ''}" data-d="d">${VICON.desktop}Escritorio</button></div>
@@ -300,8 +301,8 @@ function renderVisualTab() {
         <button class="icon-btn" id="veRedo" title="Rehacer (Ctrl+Shift+Z)">${VICON.redo}</button>
       </div>
     </div>
-    ${steps.length ? `<div class="te-steps ve-steps"><span>Pantalla:</span>${chips}<button class="chip ${ve.step === '*' ? 'on' : ''}" data-step="*">Todas</button>
-      <label class="te-hidden"><input type="checkbox" id="veHidden" ${ve.hidden ? 'checked' : ''}> Mostrar lo oculto</label></div>` : ''}
+    <div class="te-steps ve-steps ${steps.length ? '' : 'hidden'}"><span>Pantalla:</span><span id="veScreens"></span>
+      <label class="te-hidden"><input type="checkbox" id="veHidden" ${ve.hidden ? 'checked' : ''}> Mostrar lo oculto</label></div>
     <div class="ve-main">
       <div class="ve-canvas" id="veCanvas"><div class="ve-stage ${ve.device === 'd' ? 'desk' : ''}"><iframe id="veFrame" sandbox="allow-scripts allow-forms" title="Editor visual"></iframe></div></div>
       <div class="ve-panel" id="vePanel"></div>
@@ -316,16 +317,26 @@ function renderVisualTab() {
     document.querySelector('.ve-stage').classList.toggle('desk', ve.device === 'd');
     ve.info = null; vePaint(); veRenderPanel();
   });
-  document.querySelectorAll('.ve-steps [data-step]').forEach((b) => b.onclick = () => {
-    ve.step = b.dataset.step;
-    document.querySelectorAll('.ve-steps [data-step]').forEach((x) => x.classList.toggle('on', x === b));
-    veSend({ cmd: 'show', step: ve.step, hidden: ve.hidden });
-  });
   if ($('veHidden')) $('veHidden').onchange = (e) => { ve.hidden = e.target.checked; veSend({ cmd: 'show', step: ve.step, hidden: ve.hidden }); };
   $('veUndo').onclick = veUndo;
   $('veRedo').onclick = veRedo;
   $('veAddImg').onclick = () => veImageModal((src, alt) => veSend({ cmd: 'insert', kind: 'img', src, alt }));
   $('veAddText').onclick = () => veSend({ cmd: 'insert', kind: 'text' });
+}
+
+// Selector de pantallas: lo arma la vista previa (incluye pantallas sin data-qt-step, como la de carga)
+function veRenderScreens(list) {
+  const box = $('veScreens');
+  if (!box) return;
+  box.parentElement.classList.toggle('hidden', !list.length);
+  let n = 0;
+  box.innerHTML = list.map((s) => `<button class="chip ${ve.step === s.key ? 'on' : ''} ${s.step ? '' : 'extra'}" data-step="${esc(s.key)}" title="${s.step ? 'Paso del embudo' : 'Pantalla que no cuenta como paso del embudo'}">${s.step ? (++n) + '. ' : ''}${esc(s.name)}${s.step ? '' : ' <small>(no cuenta)</small>'}</button>`).join('')
+    + `<button class="chip ${ve.step === '*' ? 'on' : ''}" data-step="*">Todas</button>`;
+  box.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => {
+    ve.step = b.dataset.step;
+    box.querySelectorAll('[data-step]').forEach((x) => x.classList.toggle('on', x === b));
+    veSend({ cmd: 'show', step: ve.step, hidden: ve.hidden });
+  });
 }
 
 // Atajos de teclado cuando el foco está en el dashboard (no en un campo)

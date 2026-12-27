@@ -13,7 +13,7 @@
   function post(m) { m.ve = 1; parent.postMessage(m, '*'); }
   function id(el) { return el ? el.getAttribute(A) : null; }
   function own(el) { for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.nodeValue.trim()) return true; return false; }
-  function isStep(el) { return el.hasAttribute('data-qt-step') || !!el.querySelector('[data-qt-step]'); }
+  function isStep(el) { return el.hasAttribute('data-qt-step') || !!el.querySelector('[data-qt-step]') || isScreen(el) || screens.some(function (x) { return el.contains(x); }); }
   function hasTel(el) { return (el.matches('a[href^="tel:" i]') || !!el.querySelector('a[href^="tel:" i]')); }
 
   // Mismo numerado que veNumber() en visual-edit.js (los dos lados tienen que dar los mismos números)
@@ -63,6 +63,7 @@
     var t = el.tagName.toLowerCase();
     var names = { img: 'Imagen', p: 'Texto', h1: 'Título', h2: 'Título', h3: 'Título', h4: 'Título', button: 'Botón', a: 'Link', span: 'Texto', li: 'Texto', section: 'Sección', form: 'Formulario', input: 'Campo', label: 'Texto' };
     if (el.hasAttribute('data-qt-step')) return 'Pantalla: ' + el.getAttribute('data-qt-step');
+    if (isScreen(el)) return 'Pantalla: ' + screenName(el);
     if (el.matches('a[href^="tel:" i]')) return 'Botón de llamada';
     return names[t] || (t === 'div' ? 'Bloque' : t);
   }
@@ -347,16 +348,37 @@
   }
 
   // ---------- Pantallas del quiz ----------
+  // Pantallas = las que tienen data-qt-step y sus hermanas del mismo tipo (ej. la de "Calculando…",
+  // que a propósito no lleva data-qt-step para no contar como paso del embudo).
   var steps = [].slice.call(document.querySelectorAll('[data-qt-step]'));
+  var screens = (function () {
+    var out = steps.slice();
+    steps.forEach(function (s) {
+      var cls = [].slice.call(s.classList);
+      [].slice.call(s.parentElement ? s.parentElement.children : []).forEach(function (x) {
+        if (out.indexOf(x) >= 0 || !x.hasAttribute(A) || x.tagName !== s.tagName) return;
+        if (cls.some(function (k) { return x.classList.contains(k); }) || getComputedStyle(x).display === 'none') out.push(x);
+      });
+    });
+    return out.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
+  })();
+  function screenKey(s) { return s.hasAttribute('data-qt-step') ? s.getAttribute('data-qt-step') : '#ve' + id(s); }
+  function screenName(s) {
+    if (s.hasAttribute('data-qt-step')) return s.getAttribute('data-qt-step');
+    var h = s.querySelector('h1,h2,h3,h4,p');
+    var t = (h ? h.textContent : s.id || 'Pantalla').replace(/\s+/g, ' ').trim();
+    return t.length > 32 ? t.slice(0, 30) + '…' : t;
+  }
+  function isScreen(el) { return screens.indexOf(el) >= 0; }
   // La clase que la lander usa para mostrar la pantalla actual (ej. "active"): la tiene la visible y no las ocultas
   var shownClass = (function () {
-    var vis = steps.filter(function (s) { return getComputedStyle(s).display !== 'none'; });
-    var hid = steps.filter(function (s) { return vis.indexOf(s) < 0; });
+    var vis = screens.filter(function (s) { return getComputedStyle(s).display !== 'none'; });
+    var hid = screens.filter(function (s) { return vis.indexOf(s) < 0; });
     if (vis.length !== 1 || !hid.length) return '';
     var c = [].slice.call(vis[0].classList).filter(function (k) { return hid.every(function (h) { return !h.classList.contains(k); }); });
     return c[0] || '';
   })();
-  var originalShown = steps.filter(function (s) { return shownClass && s.classList.contains(shownClass); });
+  var originalShown = screens.filter(function (s) { return shownClass && s.classList.contains(shownClass); });
   function clearShow() {
     [].slice.call(document.querySelectorAll('[data-ve-show],[data-ve-hide],[data-ve-rev]')).forEach(function (e) {
       e.removeAttribute('data-ve-show'); e.removeAttribute('data-ve-hide'); e.removeAttribute('data-ve-rev');
@@ -365,14 +387,14 @@
   function show(name, hidden) {
     clearShow();
     var cur = null;
-    if (steps.length && name) steps.forEach(function (s) {
-      var on = name === '*' || s.getAttribute('data-qt-step') === name;
+    if (screens.length && name) screens.forEach(function (s) {
+      var on = name === '*' || screenKey(s) === name;
       if (on && !cur) cur = s;
       if (shownClass) s.classList.toggle(shownClass, on);
       if (!on) s.setAttribute('data-ve-hide', '');
       else if (getComputedStyle(s).display === 'none') s.setAttribute('data-ve-show', '');
     });
-    if (!name && shownClass) steps.forEach(function (s) { s.classList.toggle(shownClass, originalShown.indexOf(s) >= 0); });
+    if (!name && shownClass) screens.forEach(function (s) { s.classList.toggle(shownClass, originalShown.indexOf(s) >= 0); });
     if (hidden) {
       var scope = (name && name !== '*' && cur) ? cur : document.body;
       [].slice.call(scope.querySelectorAll('[' + A + ']')).forEach(function (el) {
@@ -393,7 +415,12 @@
     if (e.source !== parent) return;
     var m = e.data || {};
     if (!m.ve) return;
-    if (m.cmd === 'init') { cfg.next = m.next; cfg.device = m.device; styleTag.textContent = m.css || ''; show(m.step, m.hidden); }
+    if (m.cmd === 'init') {
+      cfg.next = m.next; cfg.device = m.device; styleTag.textContent = m.css || '';
+      var keys = screens.map(screenKey), step = m.step === '*' || keys.indexOf(m.step) >= 0 ? m.step : (keys[0] || '');
+      post({ screens: screens.map(function (x) { return { key: screenKey(x), name: screenName(x), step: x.hasAttribute('data-qt-step') }; }), step: step });
+      show(step, m.hidden);
+    }
     else if (m.cmd === 'show') show(m.step, m.hidden);
     else if (m.cmd === 'css') { styleTag.textContent = m.css || ''; clearTemp(); refreshSel(); }
     else if (m.cmd === 'fmt') fmt(m);
