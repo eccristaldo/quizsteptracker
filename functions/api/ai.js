@@ -24,7 +24,9 @@ Reglas obligatorias para que el tracker mida el embudo (no las rompas nunca):
    - Pay-per-call (por defecto, o si piden llamada/teléfono): un <a href="tel:+1..."> real. Si no te dan número usa +18005550100 y no lo inventes "real".
    - Lead gen (si piden que el botón lleve a una oferta, link o formulario, o dan una URL y no un teléfono): un <a> real con data-qt-cta y data-qt-label="Texto corto" y el href de la oferta, ej. <a class="cta" data-qt-cta data-qt-label="Ver si califico" href="https://…">Ver si califico →</a>. Sin tel:. Si no te dan URL usa href="#oferta". El JS puede cambiar el href (ej. agregar parámetros), pero el atributo data-qt-cta tiene que quedar.
 5. No uses stopPropagation() en los clics, no uses localStorage.clear(), no recargues ni cambies de página entre pasos.
-6. NO agregues el script del tracker (t.js) ni pixeles ni scripts de Ringba: se agregan solos al publicar.
+6. NO agregues el script del tracker (t.js) ni pixeles: el tracker se agrega solo al publicar.
+   Ringba (pay-per-call): si te dan el script o el ID del pool de Ringba (ej. //b-js.ringba.com/CA...), agrégalo DENTRO del HTML y cárgalo con JavaScript UNA sola vez y SOLO cuando se muestra la pantalla de llamada (document.createElement('script'), async, document.head.appendChild), nunca en el <head> ni al cargar la página. Si la pantalla de llamada tiene una variante sin botón (ej. "no califica"), no lo cargues en esa variante. Si no te dan el pool, no lo inventes.
+   Al editar: si el HTML ya trae el código de Ringba, consérvalo tal cual (mismo ID y mismo momento de carga), salvo que pidan cambiarlo o quitarlo.
 7. Todo en un solo archivo: CSS y JS dentro del HTML. Puedes usar Google Fonts. No uses imágenes externas inventadas; usa emojis, SVG en línea o CSS.
 8. Textos en el idioma que se pida (por defecto español neutro). Incluye un pie de página corto con aviso legal genérico ("Este sitio no está afiliado al gobierno…") cuando aplique a seguros.`;
 

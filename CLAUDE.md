@@ -22,6 +22,7 @@ Las llamadas reales NO se miden aquí (eso va por Ringba → ClickFlare).
 - `functions/api/builder.js`: landers del builder (GET lista / ?slug, POST, POST ?duplicate=, PUT). Borrar = `DELETE /api/landers`.
 - `functions/api/domains.js`: dominios (GET, GET ?check=, POST, DELETE). Con `CF_API_TOKEN` los agrega al proyecto de Pages y crea el CNAME si el nombre no tiene registro (nunca pisa uno existente).
 - `functions/api/ai.js`: proxy de streaming a la Responses API de OpenAI (raw fetch, sin SDK por la regla de cero dependencias).
+  - Ringba: la IA lo agrega dentro del HTML solo si le dan el pool, cargado una vez y solo al mostrar la pantalla de llamada, y lo conserva al editar. El editor avisa si una lander con `tel:` no tiene Ringba o si está en "Código extra" (ahí carga al abrir la página).
 - `lib/labels.js`: nombres de respuesta que se muestran en el embudo (`landers.labels` = JSON `{paso: {nombre_enviado: nombre_a_mostrar}}`).
 - `lib/pages.js`: armar la página final (tracker + código extra), limpiar dominio/extensión.
 - `public/t.js`: script que se pega en cada lander. Manda eventos con sendBeacon (text/plain, sin preflight). Para ahorrar filas en D1, `seen`/`click`/`call` se mandan una sola vez por sesión del navegador (sessionStorage `qt_sent:*`) por tipo+paso+respuesta; `view` siempre se manda.

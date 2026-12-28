@@ -285,11 +285,19 @@ function finalText({ calls, ctas }) {
   if (ctas) parts.push(`${ctas} botón${ctas === 1 ? '' : 'es'} CTA <code>data-qt-cta</code>`);
   return parts.join(' · ');
 }
+// Ringba: en landers de llamada avisa si falta, o si está en "Código extra" (ahí carga al abrir la página)
+function ringbaNote(html, calls) {
+  if (!calls) return '';
+  if (/ringba\.com/i.test(html || '')) return '';
+  const extra = [ed.head_code, ed.body_start, ed.body_end].some((c) => /ringba\.com/i.test(c || ''));
+  if (extra) return `<p class="step-warn" style="margin:10px 0 0">⚠ Ringba está en <b>Código extra</b>: así carga al abrir la página y no al mostrar la pantalla de llamada. Mejor pídele a la IA: <i>"Agrega Ringba con el pool //b-js.ringba.com/TU-ID, cargado solo al mostrar la pantalla de llamada"</i> y borra el de Código extra.</p>`;
+  return `<p class="step-warn" style="margin:10px 0 0">⚠ No hay código de Ringba: el número del botón <code>tel:</code> no se va a cambiar por el del pool. Si usas Ringba, pídele a la IA: <i>"Agrega Ringba con el pool //b-js.ringba.com/TU-ID, cargado solo al mostrar la pantalla de llamada"</i>.</p>`;
+}
 function stepsHTML(html) {
   const d = detect(html), { steps } = d;
   if (!steps.length) return `<p class="step-warn">No se encontraron pasos con <code class="k">data-qt-step</code>. El embudo solo mostrará visitas y clic final (llamar / CTA).</p>`;
   return `<div class="steps-mini">${steps.map((s, i) => `<div>${i + 1}. ${esc(s)} <code>data-qt-step</code></div>`).join('')}
-    <div class="call">${finalText(d) || '⚠ No hay botón final para contar la conversión: un link <code>tel:</code> (llamada) o un botón con <code>data-qt-cta</code> (lead gen)'}</div></div>`;
+    <div class="call">${finalText(d) || '⚠ No hay botón final para contar la conversión: un link <code>tel:</code> (llamada) o un botón con <code>data-qt-cta</code> (lead gen)'}</div></div>${ringbaNote(html, d.calls)}`;
 }
 
 // Vista previa aislada (sandbox): el código de la lander no puede tocar el dashboard y no cuenta visitas
@@ -351,11 +359,11 @@ function renderConfigTab() {
       <div class="field">${urlFields(l.domain, l.path, 'e')}</div>
       <div class="field help" id="eUrlHelp"></div>
     </div>
-    <div class="card"><div class="card-head"><h3>Código extra</h3><span class="sub">Pixeles, scripts de Ringba, etc.</span></div>
+    <div class="card"><div class="card-head"><h3>Código extra</h3><span class="sub">Pixeles, Google Tag, etc.</span></div>
       <div class="field"><label>Dentro del &lt;head&gt;</label><textarea class="code" id="eHead" spellcheck="false" placeholder="<!-- Meta Pixel, Google Tag, etc. -->">${esc(l.head_code || '')}</textarea></div>
       <div class="field"><label>Al inicio del &lt;body&gt;</label><textarea class="code" id="eBodyStart" spellcheck="false" placeholder="<noscript>…</noscript>">${esc(l.body_start || '')}</textarea></div>
-      <div class="field" style="margin:0"><label>Al final del &lt;body&gt;</label><textarea class="code" id="eBodyEnd" spellcheck="false" placeholder="<script src=&quot;…ringba…&quot;></script>">${esc(l.body_end || '')}</textarea></div>
-      <p class="rep-help" style="margin:10px 0 0">Este código se agrega al publicar. No corre en la vista previa, así no ensucia tus pixeles.</p>
+      <div class="field" style="margin:0"><label>Al final del &lt;body&gt;</label><textarea class="code" id="eBodyEnd" spellcheck="false" placeholder="<!-- Pixeles que van al final del body -->">${esc(l.body_end || '')}</textarea></div>
+      <p class="rep-help" style="margin:10px 0 0">Este código se agrega al publicar y corre al abrir la página. No corre en la vista previa, así no ensucia tus pixeles. Ringba no va aquí: pídele a la IA que lo cargue solo en la pantalla de llamada.</p>
     </div>
     <div class="card danger-card"><div class="card-head"><h3>Borrar</h3></div>
       <div class="danger-row"><div><b>Eliminar lander</b><p>Borra la lander, su página y todos sus datos. Su URL deja de funcionar.</p></div><button class="btn danger" id="eDel">${ICON.trash}Eliminar</button></div>
@@ -375,7 +383,10 @@ function renderConfigTab() {
       : 'Sin dominio: solo se puede ver en el link de prueba.';
   };
   urlHelp();
-  ['eName', 'eTag', 'epath', 'eHead', 'eBodyStart', 'eBodyEnd'].forEach((id) => $(id).addEventListener('input', () => { markDirty(); if (id === 'epath') urlHelp(); }));
+  ['eName', 'eTag', 'epath', 'eHead', 'eBodyStart', 'eBodyEnd'].forEach((id) => $(id).addEventListener('input', () => {
+    markDirty(); if (id === 'epath') urlHelp();
+    if (id === 'eHead' || id === 'eBodyStart' || id === 'eBodyEnd') { ed[{ eHead: 'head_code', eBodyStart: 'body_start', eBodyEnd: 'body_end' }[id]] = $(id).value; const st = $('edSteps'); if (st) st.innerHTML = stepsHTML(ed.html); }
+  }));
   $('edom').onchange = () => { markDirty(); urlHelp(); };
   $('eVisual').onclick = () => { collect(); edTab = 'visual'; renderEditor(); if (edDirty) markDirty(); };
   $('pvSeg').querySelectorAll('button').forEach((b) => b.onclick = () => {
