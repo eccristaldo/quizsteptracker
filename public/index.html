@@ -88,6 +88,11 @@
   /* Encabezado de lander */
   .title-row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
   .title-row h2{margin:0;font-size:26px;letter-spacing:-.025em;font-weight:700}
+  .title-row>div:has(>.ed-name){min-width:0;max-width:100%}
+  .ed-name{display:flex;align-items:center;gap:8px;margin-top:12px;min-height:40px}
+  .ed-name h2{cursor:pointer;overflow-wrap:anywhere}
+  .ed-name h2:hover{color:var(--brand-ink)}
+  .ed-name .input{width:560px;max-width:100%;padding:5px 10px;font-size:22px;font-weight:700;letter-spacing:-.025em}
   .id-pill{display:inline-flex;align-items:center;gap:6px;margin-top:7px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
   .live{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
   .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}

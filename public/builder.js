@@ -58,6 +58,7 @@ async function showBuilder() {
 async function loadBuilder() {
   const main = $('main');
   try {
+    await Promise.resolve(nameSaving).catch(() => {});
     [bLanders] = await Promise.all([api('/builder'), loadDomains()]);
     if (view !== 'builder') return;
     const nDom = bDomains.domains.length;
@@ -70,6 +71,7 @@ async function loadBuilder() {
         <td style="color:var(--muted)">${ago(l.updated_at || l.created_at)}</td>
         <td><div class="row-actions">
           ${l.status === 'published' ? `<a class="btn ghost icon sm" href="${esc(landerUrl(l))}" target="_blank" rel="noopener" title="Abrir la lander">${BICON.ext}</a>` : ''}
+          <button class="btn ghost icon sm" data-ren="${esc(l.slug)}" title="Cambiar nombre y etiqueta">${ICON.pencil}</button>
           <button class="btn ghost icon sm" data-dup="${esc(l.slug)}" title="Duplicar (variante A/B)">${ICON.copy}</button>
           <button class="btn ghost sm-txt" data-edit="${esc(l.slug)}">Editar</button>
         </div></td></tr>`).join('');
@@ -88,12 +90,16 @@ async function loadBuilder() {
     if ($('goDom')) $('goDom').onclick = (e) => { e.preventDefault(); showDomains(); };
     main.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => openEditor(b.dataset.edit));
     main.querySelectorAll('tr[data-slug] .lname').forEach((b) => b.onclick = () => openEditor(b.closest('tr').dataset.slug));
+    main.querySelectorAll('[data-ren]').forEach((b) => b.onclick = async () => {
+      if (await editModal(bLanders.find((l) => l.slug === b.dataset.ren))) loadBuilder();
+    });
     main.querySelectorAll('[data-dup]').forEach((b) => b.onclick = () => duplicateLander(b.dataset.dup));
   } catch (e) { if (e.message !== '401') main.innerHTML = `<div class="card"><p class="err" style="margin:0">${esc(e.message)}</p></div>`; }
 }
 
 async function duplicateLander(slug) {
   try {
+    await Promise.resolve(nameSaving).catch(() => {});
     const l = await api('/builder?duplicate=' + encodeURIComponent(slug), { method: 'POST', body: '{}' });
     landers = await api('/landers'); renderList();
     toast('Copia creada como borrador');
@@ -317,7 +323,7 @@ function renderEditor() {
   const pill = `${l.domain ? esc(l.domain) + '/' + esc(l.path || '') : 'sin dominio'} · <span id="edState">${pub ? 'publicada' : 'borrador'}</span>`;
   main.innerHTML = `
     <div class="title-row">
-      <div><button class="btn ghost" id="edBack">${BICON.back}Builder</button><h2 style="margin-top:12px">${esc(l.name)}</h2><div class="id-pill"><span class="live" style="${pub ? '' : 'background:var(--faint);box-shadow:none'}"></span>${pill}</div></div>
+      <div><button class="btn ghost" id="edBack">${BICON.back}Builder</button><div class="ed-name" id="edName"></div><div class="id-pill"><span class="live" style="${pub ? '' : 'background:var(--faint);box-shadow:none'}"></span>${pill}</div></div>
       <div class="filters">
         <button class="btn ghost" id="edDup">${ICON.copy}Duplicar (A/B)</button>
         <a class="btn ghost" id="edLive" href="${esc(landerUrl(l))}" target="_blank" rel="noopener" ${pub ? '' : 'hidden'}>${BICON.ext}Ver en vivo</a>
@@ -327,6 +333,7 @@ function renderEditor() {
     </div>
     <div class="tabs"><a data-t="config" class="${edTab === 'config' ? 'on' : ''}">Configuración</a><a data-t="visual" class="${edTab === 'visual' ? 'on' : ''}">${ICON.pencil}Editor visual</a><a data-t="code" class="${edTab === 'code' ? 'on' : ''}">${BICON.code}Código</a><a data-t="funnel">Embudo</a></div>
     <div id="edBody"></div>`;
+  paintName();
   $('edBack').onclick = showBuilder;
   $('edDup').onclick = async () => { if (edDirty && !(await saveEditor())) return; duplicateLander(l.slug); };
   $('edSave').onclick = () => saveEditor();
@@ -338,6 +345,50 @@ function renderEditor() {
     edTab = a.dataset.t; renderEditor(); if (edDirty) markDirty();
   });
   if (edTab === 'code') renderCodeTab(); else if (edTab === 'visual') renderVisualTab(); else renderConfigTab();
+}
+
+// Nombre de la lander arriba del editor: clic (o lápiz) para cambiarlo ahí mismo.
+// Se guarda solo el nombre, al momento; no guarda ni publica los demás cambios pendientes.
+function paintName() {
+  const box = $('edName');
+  if (!box) return;
+  box.innerHTML = `<h2 title="Cambiar nombre">${esc(ed.name)}</h2><button class="btn ghost icon sm" title="Cambiar nombre" aria-label="Cambiar nombre">${ICON.pencil}</button>`;
+  box.querySelector('h2').onclick = box.querySelector('button').onclick = editName;
+}
+let nameSaving = null; // la lista y "Duplicar" esperan a que termine de guardarse el nombre
+function editName() {
+  const box = $('edName'), l = ed;
+  box.innerHTML = `<input class="input" id="edNameIn" maxlength="80" aria-label="Nombre de la lander" autocomplete="off" value="${esc(l.name)}">`;
+  const inp = $('edNameIn');
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    const name = inp.value.trim();
+    if (save && !name) toast('El nombre no puede quedar vacío', true);
+    if (!save || !name || name === l.name) { if (inp.isConnected) paintName(); return; }
+    inp.disabled = true;
+    // Se cambia antes de guardar: si justo haces clic en "Guardar", manda el nombre nuevo y no el viejo
+    const old = l.name, field = $('eName'), oldField = field && field.value;
+    l.name = name; if (field) field.value = name;
+    try {
+      nameSaving = api('/landers?slug=' + encodeURIComponent(l.slug), { method: 'PATCH', body: JSON.stringify({ name }) });
+      await nameSaving;
+      toast('Nombre cambiado');
+      api('/landers').then((r) => { landers = r; renderList(); }).catch(() => {});
+    } catch (e) {
+      if (l.name === name) l.name = old;
+      if (field && field.value === name) field.value = oldField;
+      if (e.message !== '401') toast(e.message, true);
+    }
+    if (inp.isConnected) paintName();
+  };
+  inp.onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') finish(false);
+  };
+  inp.onblur = () => finish(true);
+  inp.focus(); inp.select();
 }
 
 function renderConfigTab() {
